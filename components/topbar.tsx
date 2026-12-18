@@ -1,5 +1,6 @@
 import { Zap } from 'lucide-react'
 import { useProfile } from '@/hooks/use-profile'
+import { APP_TAGLINE } from '@/lib/config'
 
 export function Topbar() {
   const { userName, coachName } = useProfile()
@@ -13,7 +14,7 @@ export function Topbar() {
           <strong>
             FIT<span>TRACKER</span>
           </strong>
-          <small>{coachName ? `GUIDED BY ${coachName.toUpperCase()}` : 'TON CARNET'}</small>
+          <small>{coachName ? `GUIDED BY ${coachName.toUpperCase()}` : APP_TAGLINE.toUpperCase()}</small>
         </div>
       </div>
       <div className="top-actions">
