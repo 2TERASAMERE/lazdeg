@@ -7,3 +7,6 @@ export const REST_PRESETS = [30, 60, 90, 120] as const
 
 /** Clé unique de sauvegarde locale (voir lib/storage.ts). */
 export const STORAGE_KEY = 'fittracker:v1'
+
+/** Prénom affiché pour un nouvel utilisateur, avant qu'il saisisse le sien (Profil, dans Progression). */
+export const NEW_USER_NAME = 'Champion'
