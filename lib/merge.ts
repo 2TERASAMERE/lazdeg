@@ -45,7 +45,7 @@ function mergeById<T extends { id: string; updatedAt?: number }>(a: T[], b: T[])
 
 /**
  * Fusionne deux états (ex. cet appareil + le cloud), élément par élément.
- * Pour chaque exercice, programme ou séance, la version modifiée en dernier l'emporte :
+ * Pour chaque exercice, programme, séance ou le profil, la version modifiée en dernier l'emporte :
  * ajouter un exercice sur un appareil et faire une séance sur l'autre ne s'écrasent donc pas.
  * L'opération est commutative et idempotente.
  */
@@ -63,12 +63,15 @@ export function mergeStates(a: AppState, b: AppState): AppState {
     (p) => p.updatedAt,
   )
 
+  const profile = newest(a.profile, b.profile, (p) => p.updatedAt)
+
   return {
     version: 1,
     exercises: mergeById(a.exercises, b.exercises),
     customPrograms: mergeById(a.customPrograms, b.customPrograms),
     assignments: planning.assignments,
     assignmentsUpdatedAt: planning.updatedAt,
+    profile,
     sessions,
   }
 }
