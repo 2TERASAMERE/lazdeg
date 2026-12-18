@@ -41,17 +41,19 @@ components/
   workout/              Séance : workout-view, day-strip (n'affiche que les jours programmés), exercise-card, set-row (saisie + boutons −/+ de part et d'autre des reps), share-modal (bouton WhatsApp désactivé)
   program/              program-view (planning hebdo + liste des programmes) · program-form (création/édition, séries/reps, glisser-déposer)
   glossary/             glossary-view (fiches + ajout/modif/suppression) · exercise-form
-  progress/             progress-view (stats + export/import de sauvegarde) · session-history (liste déroulante des séances terminées + résumé copiable)
+  progress/             progress-view (stats + export/import de sauvegarde) · session-history (liste déroulante des séances terminées + résumé copiable) · exercise-records (records par exercice)
   ui/button.tsx         Composant shadcn (non utilisé pour l'instant)
 hooks/
   use-app-state.ts      État global + chargement/sauvegarde automatique
   use-workout.ts        Séance du jour : saisie, validation, notes, repos, fin
   use-rest-timer.ts     Chrono de repos (horodatage de fin, son, vibration)
   use-sync.ts           Synchronisation cloud (connexion, déclencheurs, fusion)
+  use-wake-lock.ts      Garde l'écran allumé tant que l'app est visible (Wake Lock API)
 lib/
   types.ts              Modèle de données
   data.ts               Catalogue des exercices + programmes d'Olivier + planning par défaut
   workout.ts            Logique pure : brouillon de séance (pré-remplissage), volume, durée de séance, historique, ajout des nouveaux exercices à une séance en cours
+  records.ts            Logique pure : records par exercice (charge max, 1RM estimé, rep max, meilleure série par séance)
   summary.ts            Génère le texte de résumé (partage + historique)
   storage.ts            ⭐ SEUL accès au localStorage + normalisation/migration des sauvegardes
   merge.ts              Fusion de deux états, élément par élément (cœur de la synchro)
@@ -96,6 +98,8 @@ lib/
 - **Durée de séance :** `sessionDurationMinutes()` (lib/workout.ts) = temps entre la validation de la première et de la dernière série (`doneAt`) **+ 1 minute**. Pas de durée si aucune série validée n'a d'horodatage.
 - **Partage :** `buildSummary()` produit le texte ; partage natif et copie. Le bouton WhatsApp (`wa.me`) est **désactivé** (`WHATSAPP_ENABLED = false` dans `share-modal.tsx`) : le code est conservé, remettre `true` pour le réactiver.
 - **Historique des séances :** « Terminer & partager » fige le texte dans `session.summary` (via `finish` dans `use-workout.ts`). L'onglet Progression → *Historique des séances* (`session-history.tsx`) liste les séances ayant un `summary` (plus récentes d'abord) dans une liste déroulante et affiche le résumé dans un encadré, avec un bouton Copier. Rappuyer sur « Terminer, sauvegarder & partager » régénère le résumé.
+- **Écran toujours allumé :** `useWakeLock()` (hooks/use-wake-lock.ts), appelé dans `AppShell`, demande un verrou d'écran tant que l'app est visible et le redemande au retour sur l'app (le navigateur le libère quand l'onglet passe en arrière-plan). Si l'API n'existe pas, rien ne se passe (pas d'erreur).
+- **Records par exercice :** Progression → *Records par exercice* (`exercise-records.tsx`, calcul dans `lib/records.ts`). Liste déroulante des exercices de **musculation** ayant au moins une série validée avec poids > 0 et reps > 0. Affiche : record de charge (poids le plus lourd, à égalité le plus de reps, première date), **1RM estimé** (formule d'Epley : poids × (1 + reps/30), reps = 1 → poids), tableau **rep max** (meilleur poids pour chaque nombre de reps exact) et graphique de la meilleure charge par séance (8 dernières). Tout est recalculé depuis `state.sessions` : rien n'est stocké ni synchronisé en plus. Le graphique réutilise les classes `.chart` / `.bars` / `.bar`.
 
 ## 📏 Conventions
 - Interface et textes **en français**. Sentence case.
@@ -132,8 +136,8 @@ Dans `lib/data.ts` : les **réglages machines**, les **conseils** (`coachTip`) d
 - [ ] Réactiver le bouton WhatsApp si besoin (`WHATSAPP_ENABLED` dans `share-modal.tsx`).
 - [ ] Boutons +/− sur le poids (pas de 2,5 kg).
 - [ ] Modifier la charge de départ et le temps de repos de chaque exercice depuis le formulaire de programme.
-- [ ] Courbe de progression par exercice (meilleure charge dans le temps).
-- [ ] Empêcher la mise en veille de l'écran pendant une séance (Wake Lock API).
+- [x] Courbe de progression par exercice (meilleure charge par séance) + records : charge max, 1RM estimé, rep max.
+- [x] Empêcher la mise en veille de l'écran pendant l'utilisation (Wake Lock API).
 - [ ] Ajouter des tests automatisés (Vitest + Testing Library) ; le flux validation → chrono → sauvegarde → résumé a été vérifié ainsi en local mais les tests ne sont pas dans le dépôt.
 - [ ] **Application mobile :**
   1. *PWA* : manifest + icônes PNG 192/512 + service worker → installable depuis le navigateur.
@@ -145,4 +149,6 @@ Dans `lib/data.ts` : les **réglages machines**, les **conseils** (`coachTip`) d
 - Modifier un programme ne change pas les séances déjà enregistrées : seuls les exercices ajoutés apparaissent dans une séance du jour déjà commencée (les exercices retirés ou les séries/reps modifiées y restent tels quels). Les reps cibles modifiées ne se voient que sur un exercice sans historique, car le pré-remplissage reprend la dernière séance.
 - Historique des séances : seules les séances terminées après l'ajout de `summary` y apparaissent (les anciennes n'ont pas de résumé). Le résumé est figé : si tu modifies une série après avoir terminé, rappuie sur « Terminer, sauvegarder & partager » pour le mettre à jour.
 - Le son et la vibration du chrono ne fonctionnent que si l'app est au premier plan (la vibration n'existe pas sur iOS Safari).
+- Écran allumé : nécessite iOS 16.4+ dans Safari ; pour une app ajoutée à l'écran d'accueil, iOS 18.4+. Mode économie d'énergie = verrou refusé par iOS. Sinon, régler Réglages → Affichage et luminosité → Verrouillage auto sur « Jamais ».
+- Records : seules les séries validées avec un poids sont prises en compte (le cardio et les exercices au poids du corps sans charge n'y figurent pas). Le 1RM est une estimation, peu fiable au-delà de ~12 reps.
 - La semaine affichée est calculée au chargement ; si l'app reste ouverte après minuit, recharger la page.
