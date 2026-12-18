@@ -172,7 +172,7 @@ export function ProgressView({ children, state, todayIso, onImport, onSaveProfil
         </>
       )}
 
-      <ProfilePanel profile={state.profile} onSave={onSaveProfile} />
+           <ProfilePanel key={state.profile.updatedAt} profile={state.profile} onSave={onSaveProfile} />
 
       {children}
 
