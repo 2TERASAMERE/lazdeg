@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Check, ChevronRight, Clock3, Dumbbell, Flame, Share2 } from 'lucide-react'
 import { useWorkout } from '@/hooks/use-workout'
-import { USER_NAME } from '@/lib/config'
+import { useProfile } from '@/hooks/use-profile'
 import { getExercise } from '@/lib/data'
 import type { WeekDay } from '@/lib/dates'
 import { formatLongDate } from '@/lib/dates'
@@ -39,6 +39,7 @@ export function WorkoutView({
   onOpenProgram,
 }: Props) {
   const day = week[selectedDay]
+  const { userName, coachName } = useProfile()
   const program = programs.find((p) => p.id === state.assignments[selectedDay]) ?? null
   const workout = useWorkout({ state, update, program, date: day.iso })
   const { session, lastSession } = workout
@@ -95,14 +96,14 @@ export function WorkoutView({
     setShowShare(true)
   }
 
-  const summary = showShare && session && program ? buildSummary(session, program) : ''
+  const summary = showShare && session && program ? buildSummary(session, program, coachName) : ''
 
   return (
     <div className="page-content workout-content">
       <div className="section-kicker">{formatLongDate(day.iso).toUpperCase()}</div>
       <div className="hero-row">
         <div>
-          <h1>Let's go, {USER_NAME}!</h1>
+                    <h1>Let's go, {userName}!</h1>
           <p className="muted-copy">
             {program ? 'Ta séance est prête.' : 'Pas de séance prévue ce jour-là.'}
           </p>
