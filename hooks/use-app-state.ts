@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { createDefaultState, loadState, saveState } from '@/lib/storage'
+import { createDefaultState, loadState, requestPersistentStorage, saveState } from '@/lib/storage'
 import type { AppState } from '@/lib/types'
 
 /**
@@ -15,6 +15,7 @@ export function useAppState() {
   useEffect(() => {
     setState(loadState())
     setReady(true)
+    void requestPersistentStorage()
   }, [])
 
   useEffect(() => {
