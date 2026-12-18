@@ -8,6 +8,7 @@ import { exportState, parseImportedState } from '@/lib/storage'
 import type { AppState } from '@/lib/types'
 import { hasProgress, sessionVolume } from '@/lib/workout'
 import { SessionHistory } from './session-history'
+import { ExerciseRecords } from './exercise-records'
 
 interface Props {
   /** Contenu affiché avant la sauvegarde (panneau de synchronisation). */
@@ -165,6 +166,7 @@ export function ProgressView({ children, state, todayIso, onImport }: Props) {
           </div>
 
           <SessionHistory sessions={state.sessions} />
+          <ExerciseRecords sessions={state.sessions} />
         </>
       )}
 
