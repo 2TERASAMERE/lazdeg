@@ -2,13 +2,27 @@ import { getExercise } from './data'
 import { formatWeight, parseNumber } from './format'
 import type { ExerciseLog, Program, SessionLog, SetLog } from './types'
 
-export function sessionKey(date: string, programId: string): string {
-  return `${date}__${programId}`
+/** Clé d'une séance. Run 1 = clé d'origine (anciennes sauvegardes) ; 2e séance du jour = `…__2`, etc. */
+export function sessionKey(date: string, programId: string, run = 1): string {
+  return run > 1 ? `${date}__${programId}__${run}` : `${date}__${programId}`
 }
 
-/** Une séance compte dans l'historique dès qu'une série est validée. */
+/** Une séance compte dans l'historique dès qu'une série est validée (jamais si elle est supprimée). */
 export function hasProgress(session: SessionLog): boolean {
-  return Object.values(session.exercises).some((log) => log.sets.some((set) => set.done))
+  return !session.deleted && Object.values(session.exercises).some((log) => log.sets.some((set) => set.done))
+}
+
+/** Numéros des séances enregistrées ce jour-là pour ce programme (1 = séance d'origine), triés. */
+export function listRuns(sessions: Record<string, SessionLog>, date: string, programId: string): number[] {
+  return Object.values(sessions)
+    .filter((s) => s.date === date && s.programId === programId && hasProgress(s))
+    .map((s) => s.run ?? 1)
+    .sort((a, b) => a - b)
+}
+
+/** Nom du programme, suivi de « (n°2) » pour une 2e séance le même jour. */
+export function sessionLabel(session: SessionLog): string {
+  return session.run && session.run > 1 ? `${session.programName} (n°${session.run})` : session.programName
 }
 
 /** Dernière séance du même programme avant `beforeDate` (sert au rappel d'historique et au pré-remplissage). */
@@ -35,8 +49,9 @@ function lastDoneSet(log: ExerciseLog | undefined): SetLog | undefined {
  * - la série n° i reprend le poids et les reps de la série n° i d'avant, si elle était validée ;
  * - sinon (série non validée, ou série en plus dans le programme), elle reprend la dernière série validée ;
  * - sans historique pour l'exercice : charge de départ du programme et reps cibles.
+ * `run` = numéro de la séance du jour (1 par défaut).
  */
-export function buildDraftSession(program: Program, date: string, last?: SessionLog): SessionLog {
+export function buildDraftSession(program: Program, date: string, last?: SessionLog, run = 1): SessionLog {
   const exercises: Record<string, ExerciseLog> = {}
   for (const item of program.items) {
     const exercise = getExercise(item.exerciseId)
@@ -56,11 +71,12 @@ export function buildDraftSession(program: Program, date: string, last?: Session
     exercises[item.exerciseId] = { sets, note: '', restSeconds: prev?.restSeconds ?? item.restSeconds }
   }
   return {
-    id: sessionKey(date, program.id),
+    id: sessionKey(date, program.id, run),
     date,
     programId: program.id,
     programName: program.name,
     startedAt: Date.now(),
+    ...(run > 1 ? { run } : {}),
     exercises,
   }
 }
