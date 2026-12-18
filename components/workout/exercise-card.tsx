@@ -1,7 +1,8 @@
 import { ChevronRight, History, Sparkles, TimerReset } from 'lucide-react'
 import { ExerciseIcon } from '@/components/exercise-icon'
-import { COACH_NAME, REST_PRESETS } from '@/lib/config'
-import { formatClock, formatRestLabel } from '@/lib/format'
+import { useProfile } from '@/hooks/use-profile'
+import { REST_PRESETS } from '@/lib/config'
+import { coachLabel, formatClock, formatRestLabel } from '@/lib/format'
 import type { Exercise, ExerciseLog } from '@/lib/types'
 import { SetRow } from './set-row'
 
@@ -31,6 +32,7 @@ export function ExerciseCard({
   onNote,
   onRestSeconds,
 }: Props) {
+  const { coachName } = useProfile()
   const cardio = exercise.kind === 'cardio'
   const doneCount = log.sets.filter((s) => s.done).length
   const complete = doneCount === log.sets.length
@@ -61,7 +63,7 @@ export function ExerciseCard({
               <Sparkles size={15} />
             </div>
             <div>
-              <span className="tip-label">Conseil d&apos;{COACH_NAME}</span>
+              <span className="tip-label">{coachLabel(coachName)}</span>
               <p>{exercise.coachTip}</p>
             </div>
           </div>
