@@ -1,24 +1,26 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Check, Copy } from 'lucide-react'
+import { Check, Copy, Trash2 } from 'lucide-react'
 import { formatShortDate } from '@/lib/dates'
 import type { SessionLog } from '@/lib/types'
+import { hasProgress, sessionLabel } from '@/lib/workout'
 
 interface Props {
   sessions: Record<string, SessionLog>
+  onDelete: (sessionId: string) => void
 }
 
-/** Historique des séances terminées : liste déroulante + résumé texte (copiable). */
-export function SessionHistory({ sessions }: Props) {
+/** Historique des séances (avec au moins une série validée) : liste déroulante, résumé copiable, suppression. */
+export function SessionHistory({ sessions, onDelete }: Props) {
   const [pickedId, setPickedId] = useState('')
   const [copyState, setCopyState] = useState<'idle' | 'ok' | 'error'>('idle')
 
   const finished = useMemo(
     () =>
       Object.values(sessions)
-        .filter((s) => !!s.summary)
-        .sort((a, b) => b.date.localeCompare(a.date) || (b.finishedAt ?? 0) - (a.finishedAt ?? 0)),
+        .filter(hasProgress)
+        .sort((a, b) => b.date.localeCompare(a.date) || (b.finishedAt ?? b.startedAt) - (a.finishedAt ?? a.startedAt)),
     [sessions],
   )
 
@@ -35,20 +37,30 @@ export function SessionHistory({ sessions }: Props) {
     window.setTimeout(() => setCopyState('idle'), 2500)
   }
 
+  const remove = () => {
+    if (!selected) return
+    if (
+      window.confirm(
+        `Supprimer la séance « ${sessionLabel(selected)} » du ${formatShortDate(selected.date)} ? Elle disparaîtra aussi de tes stats et records.`,
+      )
+    ) {
+      onDelete(selected.id)
+      setPickedId('')
+      setCopyState('idle')
+    }
+  }
+
   return (
     <div className="panel">
       <div className="panel-heading">
         <div>
           <h2>Historique des séances</h2>
-          <p>Retrouve le résumé de chaque séance terminée.</p>
+          <p>Retrouve, copie ou supprime une séance.</p>
         </div>
       </div>
 
       {!selected ? (
-        <p className="data-note">
-          Aucune séance terminée pour l’instant. Appuie sur « Terminer & partager la séance » pour l’ajouter
-          ici.
-        </p>
+        <p className="data-note">Aucune séance pour l’instant. Valide une série pour l’ajouter ici.</p>
       ) : (
         <>
           <label className="history-select-label">
@@ -63,24 +75,35 @@ export function SessionHistory({ sessions }: Props) {
             >
               {finished.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {formatShortDate(s.date)} · {s.programName}
+                  {formatShortDate(s.date)} · {sessionLabel(s)}
                 </option>
               ))}
             </select>
           </label>
 
-          <pre className="share-preview history-summary" tabIndex={0} aria-label="Résumé de la séance">
-            {selected.summary}
-          </pre>
+          {selected.summary ? (
+            <pre className="share-preview history-summary" tabIndex={0} aria-label="Résumé de la séance">
+              {selected.summary}
+            </pre>
+          ) : (
+            <p className="data-note">
+              Séance non terminée : pas de résumé. Appuie sur « Terminer & partager la séance » pour en générer un.
+            </p>
+          )}
 
           <div className="data-actions">
-            <button type="button" className="secondary-button" onClick={copy}>
-              {copyState === 'ok' ? <Check size={15} /> : <Copy size={15} />}
-              {copyState === 'ok'
-                ? 'Résumé copié'
-                : copyState === 'error'
-                  ? 'Copie impossible : sélectionne le texte'
-                  : 'Copier le résumé'}
+            {selected.summary && (
+              <button type="button" className="secondary-button" onClick={copy}>
+                {copyState === 'ok' ? <Check size={15} /> : <Copy size={15} />}
+                {copyState === 'ok'
+                  ? 'Résumé copié'
+                  : copyState === 'error'
+                    ? 'Copie impossible : sélectionne le texte'
+                    : 'Copier le résumé'}
+              </button>
+            )}
+            <button type="button" className="danger-button" onClick={remove}>
+              <Trash2 size={14} /> Supprimer cette séance
             </button>
           </div>
         </>
