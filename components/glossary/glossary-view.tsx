@@ -3,9 +3,9 @@
 import { useMemo, useState } from 'react'
 import { ChevronRight, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { ExerciseIcon } from '@/components/exercise-icon'
-import { COACH_NAME } from '@/lib/config'
+import { useProfile } from '@/hooks/use-profile'
 import { MUSCLE_GROUPS } from '@/lib/data'
-import { pluralize } from '@/lib/format'
+import { coachLabel, pluralize } from '@/lib/format'
 import type { Exercise, Program } from '@/lib/types'
 import { ExerciseForm } from './exercise-form'
 
@@ -23,6 +23,7 @@ interface Props {
 type Editing = { mode: 'new' } | { mode: 'edit'; id: string } | null
 
 export function GlossaryView({ exercises, programs, onSave, onDelete }: Props) {
+  const { coachName } = useProfile()
   const [filter, setFilter] = useState<string>(ALL)
   const [openId, setOpenId] = useState<string | null>(null)
   const [editing, setEditing] = useState<Editing>(null)
@@ -154,7 +155,7 @@ export function GlossaryView({ exercises, programs, onSave, onDelete }: Props) {
                         <Sparkles size={15} />
                       </div>
                       <div>
-                        <span className="tip-label">Conseil d&apos;{COACH_NAME}</span>
+                        <span className="tip-label">{coachLabel(coachName)}</span>
                         <p>{exercise.coachTip}</p>
                       </div>
                     </div>
