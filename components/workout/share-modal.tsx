@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Check, Copy, MessageCircle, Share2 } from 'lucide-react'
-import { COACH_NAME, USER_NAME } from '@/lib/config'
+import { useProfile } from '@/hooks/use-profile'
 import { formatShortDate } from '@/lib/dates'
 import { formatNumber, pluralize } from '@/lib/format'
 import type { Program, SessionLog } from '@/lib/types'
@@ -19,6 +19,7 @@ interface Props {
 }
 
 export function ShareModal({ program, session, summary, onClose }: Props) {
+  const { userName, coachName } = useProfile()
   const [copyState, setCopyState] = useState<'idle' | 'ok' | 'error'>('idle')
   const [canShare, setCanShare] = useState(false)
   const { done, total } = countSets(session)
@@ -63,9 +64,9 @@ export function ShareModal({ program, session, summary, onClose }: Props) {
         <div className="modal-icon">
           <Share2 size={22} />
         </div>
-        <h2 id="share-title">Bien joué, {USER_NAME}.</h2>
+                <h2 id="share-title">Bien joué, {userName}.</h2>
         <p>
-          Ta séance {program.name} est enregistrée. Envoie le résumé à {COACH_NAME}.
+          Ta séance {program.name} est enregistrée. Envoie le résumé à {coachName || 'ton coach'}.
         </p>
 
         <div className="share-summary">
