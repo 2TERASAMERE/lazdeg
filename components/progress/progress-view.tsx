@@ -4,9 +4,10 @@ import { useMemo, useRef, useState } from 'react'
 import { Download, TrendingUp, Trophy, Upload } from 'lucide-react'
 import { addDays, formatDayMonth, formatShortDate } from '@/lib/dates'
 import { formatCompact, formatNumber } from '@/lib/format'
-import { exportState, parseImportedState } from '@/lib/storage'
+import { downloadBackup } from '@/lib/backup'
+import { parseImportedState } from '@/lib/storage'
 import type { AppState, Profile } from '@/lib/types'
-import { hasProgress, sessionVolume } from '@/lib/workout'
+import { hasProgress, sessionLabel, sessionVolume } from '@/lib/workout'
 import { SessionHistory } from './session-history'
 import { ProfilePanel } from './profile-panel'
 import { ExerciseRecords } from './exercise-records'
@@ -18,9 +19,10 @@ interface Props {
   todayIso: string
   onImport: (state: AppState) => void
   onSaveProfile: (changes: Pick<Profile, 'userName' | 'coachName'>) => void
+  onDeleteSession: (sessionId: string) => void
 }
 
-export function ProgressView({ children, state, todayIso, onImport, onSaveProfile }: Props) {
+export function ProgressView({ children, state, todayIso, onImport, onSaveProfile, onDeleteSession }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
@@ -50,14 +52,8 @@ export function ProgressView({ children, state, todayIso, onImport, onSaveProfil
       : null
   const recent = [...sessions].reverse().slice(0, 5)
 
-  const download = () => {
-    const blob = new Blob([exportState(state)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `fittracker-sauvegarde-${todayIso}.json`
-    link.click()
-    URL.revokeObjectURL(url)
+    const download = () => {
+    downloadBackup(state, todayIso)
     setMessage({ kind: 'ok', text: 'Sauvegarde téléchargée.' })
   }
 
@@ -159,7 +155,7 @@ export function ProgressView({ children, state, todayIso, onImport, onSaveProfil
               <div className="history-item" key={s.session.id}>
                 <div className={`history-dot dot-${i % 3}`} />
                 <div>
-                  <strong>{s.session.programName}</strong>
+                   <strong>{sessionLabel(s.session)}</strong>
                   <span>{formatShortDate(s.session.date)}</span>
                 </div>
                 <div className="history-volume">{formatNumber(s.volume)} kg</div>
@@ -167,7 +163,7 @@ export function ProgressView({ children, state, todayIso, onImport, onSaveProfil
             ))}
           </div>
 
-          <SessionHistory sessions={state.sessions} />
+          <SessionHistory sessions={state.sessions} onDelete={onDeleteSession} />
           <ExerciseRecords sessions={state.sessions} />
         </>
       )}
