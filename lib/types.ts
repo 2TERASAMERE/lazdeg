@@ -97,5 +97,6 @@ export interface AppState {
   /** Programme prévu pour chaque jour, du lundi (0) au dimanche (6). */
   assignments: (string | null)[]
   assignmentsUpdatedAt: number
+    profile: Profile
   sessions: Record<string, SessionLog>
 }
