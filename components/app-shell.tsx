@@ -4,9 +4,10 @@ import { useMemo, useState } from 'react'
 import { useAppState } from '@/hooks/use-app-state'
 import { useRestTimer } from '@/hooks/use-rest-timer'
 import { useSync } from '@/hooks/use-sync'
+import { ProfileProvider } from '@/hooks/use-profile'
 import { DEFAULT_PROGRAMS, setCatalog } from '@/lib/data'
 import { getWeek, toISODate, weekdayIndex } from '@/lib/dates'
-import type { Exercise, Program, TabId } from '@/lib/types'
+import type { Exercise, Profile, Program, TabId } from '@/lib/types'
 import { BottomNav } from './bottom-nav'
 import { GlossaryView } from './glossary/glossary-view'
 import { ProgramView } from './program/program-view'
@@ -105,10 +106,15 @@ export function AppShell() {
         e.id === exerciseId ? { ...e, deleted: true, updatedAt: Date.now() } : e,
       ),
     }))
+    const saveProfile = (changes: Pick<Profile, 'userName' | 'coachName'>) =>
+    update((s) => ({ ...s, profile: { ...changes, updatedAt: Date.now() } }))
 
-  return (
+      return (
+    <ProfileProvider profile={state.profile}>
     <main className="app-shell">
       <Topbar />
+
+      {tab === 'workout' && (
 
       {tab === 'workout' && (
         <WorkoutView
@@ -144,7 +150,7 @@ export function AppShell() {
         />
       )}
       {tab === 'progress' && (
-        <ProgressView state={state} todayIso={todayIso} onImport={replace}>
+                <ProgressView state={state} todayIso={todayIso} onImport={replace} onSaveProfile={saveProfile}>
           <SyncPanel sync={sync} />
         </ProgressView>
       )}
@@ -160,6 +166,7 @@ export function AppShell() {
           onStop={rest.stop}
         />
       )}
-    </main>
+        </main>
+    </ProfileProvider>
   )
 }
