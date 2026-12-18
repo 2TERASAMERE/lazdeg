@@ -1697,3 +1697,64 @@ button.glossary-card {
 .rm-row.is-best .rm-weight {
   color: var(--primary);
 }
+
+/* ───────── Rappel d'export + séances multiples ───────── */
+.export-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 25px 0;
+  padding: 12px 14px;
+  border: 1px solid #66502c;
+  border-radius: 12px;
+  background: linear-gradient(100deg, #2e2619, #282219);
+}
+.export-banner strong {
+  font-size: 13px;
+}
+.export-banner p {
+  margin: 4px 0 0;
+  color: #d4c8a7;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.export-banner-actions {
+  display: flex;
+  gap: 8px;
+}
+.export-banner-actions button {
+  flex: 1;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.export-now {
+  border: 1px solid var(--amber);
+  background: var(--amber);
+  color: #2a1d08;
+}
+.export-later {
+  border: 1px solid #66502c;
+  background: transparent;
+  color: #d4c8a7;
+}
+@media (max-width: 420px) {
+  .export-banner {
+    margin-left: 17px;
+    margin-right: 17px;
+  }
+}
+.extra-session {
+  margin-top: 10px;
+}
+.data-actions .danger-button {
+  flex: 1;
+  min-height: 44px;
+  margin-top: 0;
+  justify-content: center;
+}
