@@ -1,10 +1,11 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import { APP_NAME, APP_TAGLINE } from '@/lib/config'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'FitTracker — Guided by Olivier',
-  description: 'Ton carnet d’entraînement personnalisé, conçu avec Olivier.',
+  title: `${APP_NAME} — ${APP_TAGLINE}`,
+  description: 'Ton carnet d’entraînement : séances, progression et records, série après série.',
 }
 
 export const viewport: Viewport = {
