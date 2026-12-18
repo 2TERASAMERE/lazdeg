@@ -114,8 +114,7 @@ export function AppShell() {
     <main className="app-shell">
       <Topbar />
 
-     {tab === 'workout' && (
-        <WorkoutView
+          {tab === 'workout' && (
         <WorkoutView
           week={week}
           todayIso={todayIso}
