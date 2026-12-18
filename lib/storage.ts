@@ -1,11 +1,16 @@
-import { STORAGE_KEY } from './config'
+import { COACH_NAME, NEW_USER_NAME, STORAGE_KEY, USER_NAME } from './config'
 import { DEFAULT_ASSIGNMENTS, DEFAULT_EXERCISES } from './data'
-import type { AppState, Exercise, Program } from './types'
+import type { AppState, Exercise, Profile, Program } from './types'
 
 /**
  * Sauvegarde locale (localStorage). C'est la copie de travail de l'app : elle fonctionne hors connexion.
  * La synchronisation avec le cloud (lib/sync.ts) fusionne ensuite cet état avec celui des autres appareils.
  */
+
+/** Profil d'un nouvel utilisateur. updatedAt = 0 : il perd toujours face à un profil saisi ou migré. */
+export function createDefaultProfile(): Profile {
+  return { userName: NEW_USER_NAME, coachName: '', updatedAt: 0 }
+}
 
 export function createDefaultState(): AppState {
   return {
@@ -14,11 +19,13 @@ export function createDefaultState(): AppState {
     customPrograms: [],
     assignments: [...DEFAULT_ASSIGNMENTS],
     assignmentsUpdatedAt: 0,
+    profile: createDefaultProfile(),
     sessions: {},
   }
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object'
+const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 
 function isExercise(v: unknown): v is Exercise {
   return isObject(v) && typeof v.id === 'string' && typeof v.name === 'string' && Array.isArray(v.settings)
@@ -57,9 +64,20 @@ export function normalizeState(input: unknown): AppState | null {
         ? 0
         : Date.now()
 
+  // Ancienne sauvegarde sans profil : on garde le prénom et le coach d'origine.
+  // updatedAt = 1 (constant) : gagne face à un profil par défaut (0) d'un autre appareil, sans bruit de synchro.
+  const rawProfile = isObject(input.profile) ? input.profile : null
+  const profile: Profile = rawProfile
+    ? {
+        userName: text(rawProfile.userName) || base.profile.userName,
+        coachName: text(rawProfile.coachName),
+        updatedAt: typeof rawProfile.updatedAt === 'number' ? rawProfile.updatedAt : 0,
+      }
+    : { userName: USER_NAME, coachName: COACH_NAME, updatedAt: 1 }
+
   const sessions = isObject(input.sessions) ? (input.sessions as AppState['sessions']) : base.sessions
 
-  return { version: 1, exercises, customPrograms, assignments, assignmentsUpdatedAt, sessions }
+  return { version: 1, exercises, customPrograms, assignments, assignmentsUpdatedAt, profile, sessions }
 }
 
 export function loadState(): AppState {
