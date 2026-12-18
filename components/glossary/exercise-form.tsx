@@ -118,7 +118,7 @@ export function ExerciseForm({ initial, onSave, onCancel }: Props) {
       </label>
 
       <label>
-        <span>Conseil d’Olivier</span>
+        <span>Conseil du coach</span>
         <textarea
           value={tip}
           onChange={(e) => setTip(e.target.value)}
