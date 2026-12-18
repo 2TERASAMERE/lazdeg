@@ -15,11 +15,13 @@ import { RestTimerToast } from './rest-timer-toast'
 import { SyncPanel } from './sync-panel'
 import { Topbar } from './topbar'
 import { WorkoutView } from './workout/workout-view'
+import { useWakeLock } from '@/hooks/use-wake-lock'
 
 export function AppShell() {
   const { state, ready, update, replace } = useAppState()
   const rest = useRestTimer()
   const sync = useSync({ state, ready, update })
+    useWakeLock()
   const [tab, setTab] = useState<TabId>('workout')
   const [today] = useState(() => new Date())
   const [pickedDay, setPickedDay] = useState<number | null>(null)
