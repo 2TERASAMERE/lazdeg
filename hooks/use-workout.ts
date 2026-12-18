@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
+import { useProfile } from '@/hooks/use-profile'
 import { buildSummary } from '@/lib/summary'
 import type { AppState, Program, SessionLog } from '@/lib/types'
 import {
@@ -28,6 +29,7 @@ interface Options {
  * Si le programme a gagné des exercices depuis, ils sont ajoutés à la séance déjà enregistrée.
  */
 export function useWorkout({ state, update, program, date }: Options) {
+    const { coachName } = useProfile()
   const key = program ? sessionKey(date, program.id) : null
   const stored = key ? state.sessions[key] : undefined
 
@@ -93,9 +95,9 @@ export function useWorkout({ state, update, program, date }: Options) {
       patch((s) => {
         if (!program) return s
         const finished = { ...s, finishedAt: Date.now() }
-        return { ...finished, summary: buildSummary(finished, program) }
+                return { ...finished, summary: buildSummary(finished, program, coachName) }
       }),
-    [patch, program],
+    [patch, program, coachName],
   )
 
   return { session, lastSession, setField, toggleSet, setNote, setRestSeconds, finish }
