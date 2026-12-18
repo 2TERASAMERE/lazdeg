@@ -148,7 +148,7 @@ export function AppShell() {
         />
       )}
       {tab === 'progress' && (
-                <ProgressView state={state} todayIso={todayIso} onImport={replace} onSaveProfile={saveProfile}>
+          <ProgressView state={state} todayIso={todayIso} onImport={replace} onSaveProfile={saveProfile}>
           <SyncPanel sync={sync} />
         </ProgressView>
       )}
