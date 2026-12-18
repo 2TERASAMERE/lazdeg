@@ -78,6 +78,15 @@ export interface SessionLog {
   exercises: Record<string, ExerciseLog>
 }
 
+/** Réglages personnels : prénom affiché et coach (facultatif). */
+export interface Profile {
+  userName: string
+  /** Vide = pas de coach : les textes s'adaptent. */
+  coachName: string
+  /** Dernière modification (ms). 0 = profil par défaut, 1 = ancienne sauvegarde migrée. */
+  updatedAt: number
+}
+
 /** Tout ce qui est sauvegardé (et synchronisé). Les programmes d'Olivier restent dans le code. */
 export interface AppState {
   version: 1
