@@ -1,7 +1,8 @@
 import { Zap } from 'lucide-react'
-import { USER_NAME } from '@/lib/config'
+import { useProfile } from '@/hooks/use-profile'
 
 export function Topbar() {
+  const { userName, coachName } = useProfile()
   return (
     <header className="topbar">
       <div className="brand">
@@ -12,12 +13,12 @@ export function Topbar() {
           <strong>
             FIT<span>TRACKER</span>
           </strong>
-          <small>GUIDED BY OLIVIER</small>
+          <small>{coachName ? `GUIDED BY ${coachName.toUpperCase()}` : 'TON CARNET'}</small>
         </div>
       </div>
       <div className="top-actions">
         <span className="avatar" aria-hidden="true">
-          {USER_NAME.charAt(0).toUpperCase()}
+          {userName.charAt(0).toUpperCase()}
         </span>
       </div>
     </header>
