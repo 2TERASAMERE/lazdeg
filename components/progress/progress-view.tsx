@@ -5,9 +5,10 @@ import { Download, TrendingUp, Trophy, Upload } from 'lucide-react'
 import { addDays, formatDayMonth, formatShortDate } from '@/lib/dates'
 import { formatCompact, formatNumber } from '@/lib/format'
 import { exportState, parseImportedState } from '@/lib/storage'
-import type { AppState } from '@/lib/types'
+import type { AppState, Profile } from '@/lib/types'
 import { hasProgress, sessionVolume } from '@/lib/workout'
 import { SessionHistory } from './session-history'
+import { ProfilePanel } from './profile-panel'
 import { ExerciseRecords } from './exercise-records'
 
 interface Props {
@@ -16,9 +17,10 @@ interface Props {
   state: AppState
   todayIso: string
   onImport: (state: AppState) => void
+  onSaveProfile: (changes: Pick<Profile, 'userName' | 'coachName'>) => void
 }
 
-export function ProgressView({ children, state, todayIso, onImport }: Props) {
+export function ProgressView({ children, state, todayIso, onImport, onSaveProfile }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
@@ -170,6 +172,8 @@ export function ProgressView({ children, state, todayIso, onImport }: Props) {
         </>
       )}
 
+      <ProfilePanel profile={state.profile} onSave={onSaveProfile} />
+
       {children}
 
       <div className="panel">
@@ -181,7 +185,7 @@ export function ProgressView({ children, state, todayIso, onImport }: Props) {
         </div>
         <p className="data-note">
           Si tu vides les données du navigateur ou changes de téléphone, elles seront perdues. Télécharge une
-          sauvegarde de temps en temps.
+          sauvegarde de temps en temps. Sur iPhone, ajoute aussi l’app à l’écran d’accueil.
         </p>
         <div className="data-actions">
           <button type="button" className="secondary-button" onClick={download}>
