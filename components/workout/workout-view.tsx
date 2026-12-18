@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Check, ChevronRight, Clock3, Dumbbell, Flame, Share2 } from 'lucide-react'
+import { Check, ChevronRight, Clock3, Dumbbell, Flame, Plus, Share2 } from 'lucide-react'
 import { useWorkout } from '@/hooks/use-workout'
 import { useProfile } from '@/hooks/use-profile'
 import { getExercise } from '@/lib/data'
@@ -10,7 +10,7 @@ import { formatLongDate } from '@/lib/dates'
 import { pluralize } from '@/lib/format'
 import { buildSummary } from '@/lib/summary'
 import type { AppState, Exercise, Program } from '@/lib/types'
-import { countSets, describeBestSet, hasProgress, isExerciseComplete } from '@/lib/workout'
+import { Check, ChevronRight, Clock3, Dumbbell, Flame, Plus, Share2 } from 'lucide-react'
 import { DayStrip } from './day-strip'
 import { ExerciseCard } from './exercise-card'
 import { ShareModal } from './share-modal'
@@ -41,7 +41,16 @@ export function WorkoutView({
   const day = week[selectedDay]
   const { userName, coachName } = useProfile()
   const program = programs.find((p) => p.id === state.assignments[selectedDay]) ?? null
-  const workout = useWorkout({ state, update, program, date: day.iso })
+    // Plusieurs séances le même jour (ex. démo) : par défaut, la dernière séance enregistrée ce jour-là.
+  const runs = useMemo(
+    () => (program ? listRuns(state.sessions, day.iso, program.id) : []),
+    [state.sessions, program, day.iso],
+  )
+  const [runPick, setRunPick] = useState<{ key: string; run: number } | null>(null)
+  const dayKey = `${day.iso}__${program?.id ?? ''}`
+  const run = runPick?.key === dayKey ? runPick.run : (runs[runs.length - 1] ?? 1)
+  const runTabs = [...new Set([...runs, run])].sort((a, b) => a - b)
+  const workout = useWorkout({ state, update, program, date: day.iso, run })
   const { session, lastSession } = workout
 
   const [showShare, setShowShare] = useState(false)
@@ -143,6 +152,21 @@ export function WorkoutView({
 
       {program && session ? (
         <>
+                    {runTabs.length > 1 && (
+            <div className="filter-scroll" role="group" aria-label="Séances de ce jour">
+              {runTabs.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={n === run ? 'filter active' : 'filter'}
+                  aria-pressed={n === run}
+                  onClick={() => setRunPick({ key: dayKey, run: n })}
+                >
+                  Séance {n}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="section-heading">
             <div>
               <h2>Ton entraînement</h2>
@@ -182,6 +206,15 @@ export function WorkoutView({
           <p className="save-note">
             <Check size={13} /> Enregistré automatiquement sur cet appareil
           </p>
+                    {hasProgress(session) && (
+            <button
+              type="button"
+              className="secondary-button extra-session"
+              onClick={() => setRunPick({ key: dayKey, run: Math.max(0, ...runs, run) + 1 })}
+            >
+              <Plus size={16} /> Ajouter une autre séance ce jour
+            </button>
+          )}
         </>
       ) : (
         <div className="rest-day-state">
