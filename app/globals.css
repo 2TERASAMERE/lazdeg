@@ -1656,3 +1656,44 @@ button.glossary-card {
   min-width: 0;
   max-width: 96px;
 }
+
+/* ───────── Progression : records par exercice ───────── */
+.rm-title {
+  margin-top: 20px;
+}
+.rm-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+}
+.rm-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 0;
+  border-bottom: 1px solid #292e2a;
+  font-size: 12px;
+}
+.rm-row:last-child {
+  border-bottom: none;
+}
+.rm-reps {
+  width: 58px;
+  color: #8d978e;
+  font-size: 11px;
+}
+.rm-weight {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  color: #dce4da;
+  font-weight: 700;
+}
+.rm-date {
+  color: #768078;
+  font-size: 10px;
+}
+.rm-row.is-best .rm-weight {
+  color: var(--primary);
+}
