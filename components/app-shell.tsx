@@ -10,6 +10,7 @@ import { DEFAULT_PROGRAMS, setCatalog } from '@/lib/data'
 import { getWeek, toISODate, weekdayIndex } from '@/lib/dates'
 import type { Exercise, Profile, Program, TabId } from '@/lib/types'
 import { BottomNav } from './bottom-nav'
+import { ExportReminder } from './export-reminder'
 import { GlossaryView } from './glossary/glossary-view'
 import { ProgramView } from './program/program-view'
 import { ProgressView } from './progress/progress-view'
@@ -111,11 +112,25 @@ export function AppShell() {
 
   const saveProfile = (changes: Pick<Profile, 'userName' | 'coachName'>) =>
     update((s) => ({ ...s, profile: { ...changes, updatedAt: Date.now() } }))
+    // Suppression « douce » (pierre tombale) : elle se propage aux autres appareils.
+  const deleteSession = (sessionId: string) =>
+    update((s) => {
+      const current = s.sessions[sessionId]
+      if (!current) return s
+      const removed = { ...current, exercises: {}, summary: undefined, deleted: true, updatedAt: Date.now() }
+      return { ...s, sessions: { ...s.sessions, [sessionId]: removed } }
+    })
 
   return (
     <ProfileProvider profile={state.profile}>
       <main className="app-shell">
         <Topbar />
+        <ExportReminder
+          state={state}
+          todayIso={todayIso}
+          tab={tab}
+          hidden={sync.status === 'loading' || !!sync.email}
+        />
 
         {tab === 'workout' && (
           <WorkoutView
@@ -151,7 +166,13 @@ export function AppShell() {
           />
         )}
         {tab === 'progress' && (
-          <ProgressView state={state} todayIso={todayIso} onImport={replace} onSaveProfile={saveProfile}>
+          <ProgressView
+            state={state}
+            todayIso={todayIso}
+            onImport={replace}
+            onSaveProfile={saveProfile}
+            onDeleteSession={deleteSession}
+          >
             <SyncPanel sync={sync} />
           </ProgressView>
         )}
