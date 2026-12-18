@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { useAppState } from '@/hooks/use-app-state'
 import { useRestTimer } from '@/hooks/use-rest-timer'
 import { useSync } from '@/hooks/use-sync'
+import { useWakeLock } from '@/hooks/use-wake-lock'
 import { ProfileProvider } from '@/hooks/use-profile'
 import { DEFAULT_PROGRAMS, setCatalog } from '@/lib/data'
 import { getWeek, toISODate, weekdayIndex } from '@/lib/dates'
@@ -16,13 +17,12 @@ import { RestTimerToast } from './rest-timer-toast'
 import { SyncPanel } from './sync-panel'
 import { Topbar } from './topbar'
 import { WorkoutView } from './workout/workout-view'
-import { useWakeLock } from '@/hooks/use-wake-lock'
 
 export function AppShell() {
   const { state, ready, update, replace } = useAppState()
   const rest = useRestTimer()
   const sync = useSync({ state, ready, update })
-    useWakeLock()
+  useWakeLock()
   const [tab, setTab] = useState<TabId>('workout')
   const [today] = useState(() => new Date())
   const [pickedDay, setPickedDay] = useState<number | null>(null)
@@ -37,7 +37,8 @@ export function AppShell() {
     () => [...DEFAULT_PROGRAMS, ...state.customPrograms.filter((p) => !p.deleted)],
     [state.customPrograms],
   )
-    // Jour affiché : aujourd'hui s'il est programmé, sinon le prochain jour programmé, sinon le dernier.
+
+  // Jour affiché : aujourd'hui s'il est programmé, sinon le prochain jour programmé, sinon le dernier.
   const plannedDays = week
     .filter((d) => programs.some((p) => p.id === state.assignments[d.index]))
     .map((d) => d.index)
@@ -46,6 +47,7 @@ export function AppShell() {
     ? todayIndex
     : (plannedDays.find((i) => i > todayIndex) ?? plannedDays[plannedDays.length - 1] ?? todayIndex)
   const selectedDay = pickedDay !== null && plannedDays.includes(pickedDay) ? pickedDay : defaultDay
+
   // Avant le chargement des données locales, on n'affiche que l'en-tête (évite tout écart serveur / client).
   if (!ready) {
     return (
@@ -106,65 +108,66 @@ export function AppShell() {
         e.id === exerciseId ? { ...e, deleted: true, updatedAt: Date.now() } : e,
       ),
     }))
-    const saveProfile = (changes: Pick<Profile, 'userName' | 'coachName'>) =>
+
+  const saveProfile = (changes: Pick<Profile, 'userName' | 'coachName'>) =>
     update((s) => ({ ...s, profile: { ...changes, updatedAt: Date.now() } }))
 
-      return (
+  return (
     <ProfileProvider profile={state.profile}>
-    <main className="app-shell">
-      <Topbar />
+      <main className="app-shell">
+        <Topbar />
 
-          {tab === 'workout' && (
-        <WorkoutView
-          week={week}
-          todayIso={todayIso}
-          selectedDay={selectedDay}
-          onSelectDay={setPickedDay}
-          programs={programs}
-          state={state}
-          update={update}
-          onStartRest={rest.start}
-          onOpenProgram={() => setTab('program')}
-        />
-      )}
-      {tab === 'program' && (
-        <ProgramView
-          exercises={exercises}
-          week={week}
-          programs={programs}
-          assignments={state.assignments}
-          onAssign={assign}
-          onCreate={createProgram}
-          onUpdate={updateProgram}
-          onDelete={deleteProgram}
-        />
-      )}
-      {tab === 'glossary' && (
-        <GlossaryView
-          exercises={exercises}
-          programs={programs}
-          onSave={saveExercise}
-          onDelete={deleteExercise}
-        />
-      )}
-      {tab === 'progress' && (
+        {tab === 'workout' && (
+          <WorkoutView
+            week={week}
+            todayIso={todayIso}
+            selectedDay={selectedDay}
+            onSelectDay={setPickedDay}
+            programs={programs}
+            state={state}
+            update={update}
+            onStartRest={rest.start}
+            onOpenProgram={() => setTab('program')}
+          />
+        )}
+        {tab === 'program' && (
+          <ProgramView
+            exercises={exercises}
+            week={week}
+            programs={programs}
+            assignments={state.assignments}
+            onAssign={assign}
+            onCreate={createProgram}
+            onUpdate={updateProgram}
+            onDelete={deleteProgram}
+          />
+        )}
+        {tab === 'glossary' && (
+          <GlossaryView
+            exercises={exercises}
+            programs={programs}
+            onSave={saveExercise}
+            onDelete={deleteExercise}
+          />
+        )}
+        {tab === 'progress' && (
           <ProgressView state={state} todayIso={todayIso} onImport={replace} onSaveProfile={saveProfile}>
-          <SyncPanel sync={sync} />
-        </ProgressView>
-      )}
+            <SyncPanel sync={sync} />
+          </ProgressView>
+        )}
 
-      <BottomNav active={tab} onChange={setTab} />
+        <BottomNav active={tab} onChange={setTab} />
 
-      {rest.status !== 'idle' && (
-        <RestTimerToast
-          status={rest.status}
-          remaining={rest.remaining}
-          total={rest.total}
-          onAdjust={rest.adjust}
-          onStop={rest.stop}
-        />
-      )}
-        </main>
+        {rest.status !== 'idle' && (
+          <RestTimerToast
+            status={rest.status}
+            remaining={rest.remaining}
+            total={rest.total}
+            onAdjust={rest.adjust}
+            onStop={rest.stop}
+          />
+        )}
+      </main>
     </ProfileProvider>
   )
 }
