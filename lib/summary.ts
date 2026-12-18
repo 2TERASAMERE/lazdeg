@@ -1,18 +1,17 @@
-import { COACH_NAME } from './config'
 import { capitalize, formatLongDate } from './dates'
 import { getExercise } from './data'
 import { formatNumber, formatWeight, parseNumber } from './format'
 import type { Program, SessionLog } from './types'
 import { countSets, sessionDurationMinutes, sessionVolume } from './workout'
 
-/** Résumé texte prêt à coller dans WhatsApp, SMS ou un e-mail. */
-export function buildSummary(session: SessionLog, program: Program): string {
+/** Résumé texte prêt à coller dans WhatsApp, SMS ou un e-mail. `coachName` vide = pas de formule d'adresse. */
+export function buildSummary(session: SessionLog, program: Program, coachName: string): string {
   const { done, total } = countSets(session)
   const lines: string[] = []
 
   // Durée = de la première à la dernière série validée, + 1 minute.
   const minutes = sessionDurationMinutes(session)
-  lines.push(`Salut ${COACH_NAME}, voici ma séance : ${program.name}`)
+  lines.push(`${coachName ? `Salut ${coachName}, voici` : 'Voici'} ma séance : ${program.name}`)
   lines.push(`${capitalize(formatLongDate(session.date))}${minutes ? ` · ${minutes} min` : ''}`)
   lines.push('')
 
