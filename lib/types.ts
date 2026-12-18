@@ -76,6 +76,10 @@ export interface SessionLog {
   /** Résumé texte figé à la fin de la séance (affiché dans l'historique de Progression). */
   summary?: string
   exercises: Record<string, ExerciseLog>
+    /** Numéro de la séance si plusieurs séances du même programme le même jour (absent = 1). */
+  run?: number
+  /** Séance supprimée (pierre tombale pour la synchro). Ses exercices sont vidés. */
+  deleted?: boolean
 }
 
 /** Réglages personnels : prénom affiché et coach (facultatif). */
