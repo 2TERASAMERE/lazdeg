@@ -39,3 +39,9 @@ export function formatRestLabel(seconds: number): string {
 export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
   return count > 1 ? plural : singular
 }
+/** « Conseil d’Olivier », « Conseil de Marc », ou « Conseil du coach » si le nom est vide. */
+export function coachLabel(name: string): string {
+  const n = name.trim()
+  if (!n) return 'Conseil du coach'
+  return /^[aeiouyhàâäéèêëîïôöùûü]/i.test(n) ? `Conseil d’${n}` : `Conseil de ${n}`
+}
