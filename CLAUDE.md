@@ -108,7 +108,7 @@ lib/
 
 ## 🗓️ Plusieurs séances le même jour + suppression
 - **Clé de séance :** `sessionKey(date, programId, run = 1)` (lib/workout.ts). Run 1 = `AAAA-MM-JJ__idProgramme` (compatible avec les anciennes sauvegardes) ; run n ≥ 2 = `…__n`, avec `SessionLog.run = n`.
-- **Onglet Séance :** `WorkoutView` garde le run affiché (`runPick`, par jour + programme). Par défaut = dernier run ayant de la progression (`listRuns`). Le bouton « Ajouter une autre séance ce jour » apparaît dès qu'une série est validée ; les pastilles « Séance 1 / 2… » apparaissent à partir de 2 séances. Usage prévu : faire une démo à des amis, puis supprimer les séances de l'historique.
+- **Onglet Séance :** `WorkoutView` garde le run affiché (`runPick`, par jour + programme). Par défaut = dernier run ayant de la progression (`listRuns`). Le bouton « Ajouter une autre séance ce jour » n'apparaît qu'une fois la séance affichée terminée (« Terminer & partager », `finishedAt` renseigné) ; les pastilles « Séance 1 / 2… » apparaissent à partir de 2 séances. Usage prévu : faire une démo à des amis, puis supprimer les séances de l'historique.
 - **Libellé :** `sessionLabel()` ajoute « (n°2) » au nom du programme dans l'historique et la liste des dernières séances.
 - **Suppression :** Progression → Historique des séances → « Supprimer cette séance » (confirmation). Pierre tombale (voir « Règles de synchronisation »). Une séance supprimée peut être recréée : la nouvelle remplace la pierre tombale (`useWorkout` ignore une séance `deleted`).
 - L'historique liste toutes les séances avec progression (même sans « Terminer ») ; sans résumé, un message l'indique et le bouton Copier est masqué.
