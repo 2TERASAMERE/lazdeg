@@ -1758,3 +1758,26 @@ button.glossary-card {
   margin-top: 0;
   justify-content: center;
 }
+/* ───────── Record battu ───────── */
+.set-number {
+  display: grid;
+  place-items: center;
+}
+.set-number.is-record {
+  color: var(--amber);
+}
+.record-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -4px 0 13px;
+  padding: 8px 10px;
+  border: 1px solid #66502c;
+  border-radius: 8px;
+  background: linear-gradient(100deg, #2e2619, #282219);
+  color: var(--amber);
+  font-size: 11px;
+}
+.record-banner strong {
+  color: #f0d9a4;
+}
