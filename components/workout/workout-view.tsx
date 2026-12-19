@@ -210,7 +210,7 @@ export function WorkoutView({
           <p className="save-note">
             <Check size={13} /> Enregistré automatiquement sur cet appareil
           </p>
-                    {hasProgress(session) && (
+                    {session.finishedAt !== undefined && (
             <button
               type="button"
               className="secondary-button extra-session"
