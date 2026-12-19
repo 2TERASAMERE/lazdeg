@@ -39,7 +39,7 @@ app/
 components/
   app-shell.tsx         Onglets, semaine, programmes (créer/modifier/supprimer), chrono, profil (ProfileProvider) — point d'entrée client
   topbar.tsx · bottom-nav.tsx · rest-timer-toast.tsx · exercise-icon.tsx · sync-panel.tsx · export-reminder.tsx (bandeau de rappel de sauvegarde)
-  workout/              Séance : workout-view (plusieurs séances par jour), day-strip (n'affiche que les jours programmés), exercise-card, set-row (saisie + boutons −/+ de part et d'autre des reps), share-modal (bouton WhatsApp désactivé)
+  workout/              Séance : workout-view (plusieurs séances par jour), day-strip (n'affiche que les jours programmés), exercise-card, set-row (saisie + boutons −/+ de part et d'autre des reps, trophée si record), share-modal (bouton WhatsApp désactivé)
   program/              program-view (planning hebdo + liste des programmes) · program-form (création/édition, séries/reps, glisser-déposer)
   glossary/             glossary-view (fiches + ajout/modif/suppression) · exercise-form
   progress/             progress-view (stats + profil + export/import de sauvegarde) · session-history (liste déroulante des séances avec progression, résumé copiable, suppression) · exercise-records (records par exercice) · profile-panel (prénom + coach)
@@ -55,7 +55,7 @@ lib/
   types.ts              Modèle de données
   data.ts               Catalogue des exercices + programmes d'Olivier + planning par défaut
   workout.ts            Logique pure : brouillon de séance (pré-remplissage), volume, durée de séance, historique, ajout des nouveaux exercices à une séance en cours, numéros de séance du jour (listRuns, sessionKey avec run), libellé (sessionLabel)
-  records.ts            Logique pure : records par exercice (charge max, 1RM estimé, rep max, meilleure série par séance)
+  records.ts            Logique pure : records par exercice (charge max, 1RM estimé, rep max, meilleure série par séance) + findRecordSetIndex (badge record en séance)
   summary.ts            Génère le texte de résumé (partage + historique) ; reçoit le nom du coach en paramètre
   storage.ts            ⭐ SEUL accès au localStorage + normalisation/migration des sauvegardes (dont le profil), dates d'export/report du rappel, demande de stockage persistant
   backup.ts             Téléchargement du fichier de sauvegarde JSON (marque la date d'export)
@@ -133,6 +133,7 @@ lib/
 - **Historique des séances :** « Terminer & partager » fige le texte dans `session.summary` (via `finish` dans `use-workout.ts`). L'onglet Progression → *Historique des séances* (`session-history.tsx`) liste les séances ayant un `summary` (plus récentes d'abord) dans une liste déroulante et affiche le résumé dans un encadré, avec un bouton Copier. Rappuyer sur « Terminer, sauvegarder & partager » régénère le résumé.
 - **Écran toujours allumé :** `useWakeLock()` (hooks/use-wake-lock.ts), appelé dans `AppShell`, demande un verrou d'écran tant que l'app est visible et le redemande au retour sur l'app (le navigateur le libère quand l'onglet passe en arrière-plan). Si l'API n'existe pas, rien ne se passe (pas d'erreur).
 - **Records par exercice :** Progression → *Records par exercice* (`exercise-records.tsx`, calcul dans `lib/records.ts`). Liste déroulante des exercices de **musculation** ayant au moins une série validée avec poids > 0 et reps > 0. Affiche : record de charge (poids le plus lourd, à égalité le plus de reps, première date), **1RM estimé** (formule d'Epley : poids × (1 + reps/30), reps = 1 → poids), tableau **rep max** (meilleur poids pour chaque nombre de reps exact) et graphique de la meilleure charge par séance (8 dernières). Tout est recalculé depuis `state.sessions` : rien n'est stocké ni synchronisé en plus. Le graphique réutilise les classes `.chart` / `.bars` / `.bar`.
+- **Badge record (séance) :** `findRecordSetIndex()` (lib/records.ts) renvoie l'index de la série de la séance affichée qui bat le meilleur résultat des séances **antérieures** du même exercice (poids le plus lourd, à égalité le plus de reps). Une seule série par exercice (la meilleure de la séance) ; aucun badge tant qu'il n'y a pas d'historique. Affichage : trophée ambre à la place du numéro de série (`set-row.tsx`) + bandeau « Nouveau record » dans la carte (`exercise-card.tsx`). Calculé à la volée depuis `state.sessions` : rien n'est stocké ni synchronisé.
 
 ## 📏 Conventions
 - Interface et textes **en français**. Sentence case.
@@ -178,6 +179,7 @@ Dans `lib/data.ts` : les **réglages machines**, les **conseils** (`coachTip`) d
 - [ ] Réactiver le bouton WhatsApp si besoin (`WHATSAPP_ENABLED` dans `share-modal.tsx`).
 - [ ] Modifier la charge de départ et le temps de repos de chaque exercice depuis le formulaire de programme.
 - [x] Courbe de progression par exercice (meilleure charge par séance) + records : charge max, 1RM estimé, rep max.
+- [x] Badge « record » en séance (trophée sur la série qui bat le meilleur poids de l'exercice).
 - [x] Empêcher la mise en veille de l'écran pendant l'utilisation (Wake Lock API).
 - [ ] Ajouter des tests automatisés (Vitest + Testing Library) ; le flux validation → chrono → sauvegarde → résumé a été vérifié ainsi en local mais les tests ne sont pas dans le dépôt.
 - [ ] **Application mobile :**
