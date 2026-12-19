@@ -32,17 +32,17 @@ pnpm build       # export statique dans out/ (échoue si une erreur TypeScript e
 ## 🗂️ Architecture
 ```
 app/
-  layout.tsx            Layout global (lang="fr", dark, viewport mobile). Titre statique « Guided by Olivier »
+  layout.tsx            Layout global (lang="fr", dark, viewport mobile). Titre et description depuis lib/config.ts (APP_NAME, APP_TAGLINE)
   page.tsx              Rend <AppShell />
   globals.css           Tous les styles + variables de thème
   icon.svg              Icône de l'app
 components/
   app-shell.tsx         Onglets, semaine, programmes (créer/modifier/supprimer), chrono, profil (ProfileProvider) — point d'entrée client
-  topbar.tsx · bottom-nav.tsx · rest-timer-toast.tsx · exercise-icon.tsx · sync-panel.tsx
-  workout/              Séance : workout-view, day-strip (n'affiche que les jours programmés), exercise-card, set-row (saisie + boutons −/+ de part et d'autre des reps), share-modal (bouton WhatsApp désactivé)
+  topbar.tsx · bottom-nav.tsx · rest-timer-toast.tsx · exercise-icon.tsx · sync-panel.tsx · export-reminder.tsx (bandeau de rappel de sauvegarde)
+  workout/              Séance : workout-view (plusieurs séances par jour), day-strip (n'affiche que les jours programmés), exercise-card, set-row (saisie + boutons −/+ de part et d'autre des reps), share-modal (bouton WhatsApp désactivé)
   program/              program-view (planning hebdo + liste des programmes) · program-form (création/édition, séries/reps, glisser-déposer)
   glossary/             glossary-view (fiches + ajout/modif/suppression) · exercise-form
-  progress/             progress-view (stats + profil + export/import de sauvegarde) · session-history (liste déroulante des séances terminées + résumé copiable) · exercise-records (records par exercice) · profile-panel (prénom + coach)
+  progress/             progress-view (stats + profil + export/import de sauvegarde) · session-history (liste déroulante des séances avec progression, résumé copiable, suppression) · exercise-records (records par exercice) · profile-panel (prénom + coach)
   ui/button.tsx         Composant shadcn (non utilisé pour l'instant)
 hooks/
   use-app-state.ts      État global + chargement/sauvegarde automatique
@@ -54,10 +54,11 @@ hooks/
 lib/
   types.ts              Modèle de données
   data.ts               Catalogue des exercices + programmes d'Olivier + planning par défaut
-  workout.ts            Logique pure : brouillon de séance (pré-remplissage), volume, durée de séance, historique, ajout des nouveaux exercices à une séance en cours
+  workout.ts            Logique pure : brouillon de séance (pré-remplissage), volume, durée de séance, historique, ajout des nouveaux exercices à une séance en cours, numéros de séance du jour (listRuns, sessionKey avec run), libellé (sessionLabel)
   records.ts            Logique pure : records par exercice (charge max, 1RM estimé, rep max, meilleure série par séance)
   summary.ts            Génère le texte de résumé (partage + historique) ; reçoit le nom du coach en paramètre
-  storage.ts            ⭐ SEUL accès au localStorage + normalisation/migration des sauvegardes (dont le profil)
+  storage.ts            ⭐ SEUL accès au localStorage + normalisation/migration des sauvegardes (dont le profil), dates d'export/report du rappel, demande de stockage persistant
+  backup.ts             Téléchargement du fichier de sauvegarde JSON (marque la date d'export)
   merge.ts              Fusion de deux états, élément par élément (cœur de la synchro)
   sync.ts               Algorithme de synchro (indépendant de Supabase) + interface SyncClient
   supabase-client.ts    Implémentation Supabase de SyncClient
@@ -68,7 +69,7 @@ lib/
 ## 🧠 Modèle de données (`lib/types.ts`)
 - `Exercise` : fiche machine (nom, muscles, réglages, `coachTip`, `kind` = `strength` | `cardio`).
 - `Program` : liste ordonnée de `PlannedExercise` (séries, reps visées, charge de départ, repos). **L'ordre du tableau `items` = l'ordre des exercices dans la séance.**
-- `SessionLog` : séance réalisée un jour donné. Clé = `AAAA-MM-JJ__idProgramme`. Contient, par exercice, les séries `{weight, reps, done}`, la note de ressenti (texte multiligne) et le repos choisi. `summary?` = résumé texte figé à la fin de la séance (voir « Partage »).
+- `SessionLog` : séance réalisée un jour donné. Clé = `AAAA-MM-JJ__idProgramme` (2e séance du même programme le même jour : `…__2`). Contient, par exercice, les séries `{weight, reps, done}`, la note de ressenti (texte multiligne) et le repos choisi. `summary?` = résumé texte figé à la fin de la séance (voir « Partage »). `run?` = numéro si plusieurs séances du même programme le même jour (absent = 1). `deleted?` = pierre tombale (exercices vidés).
 - `Profile` : `userName`, `coachName` (peut être vide), `updatedAt`.
 - `AppState` : `exercises` (catalogue complet, modifiable, copié depuis `DEFAULT_EXERCISES` au premier lancement), `customPrograms`, `assignments` (7 jours, lundi → dimanche) + `assignmentsUpdatedAt`, `profile`, `sessions`.
 - Les programmes d'Olivier restent dans `lib/data.ts` (non sauvegardés, non modifiables directement). Les exercices, eux, vivent dans l'état : ils sont éditables et synchronisés.
@@ -77,7 +78,7 @@ lib/
 ## 👤 Profil (prénom, coach)
 - `AppState.profile` : `userName`, `coachName` (peut être vide), `updatedAt`. Lu partout via `useProfile()` (hooks/use-profile.tsx), **jamais** via `USER_NAME` / `COACH_NAME` de `lib/config.ts` (réservés à la migration).
 - **Valeurs par défaut :** nouvel utilisateur = `NEW_USER_NAME` (« Champion ») + coach vide, `updatedAt: 0`. Ancienne sauvegarde sans profil = `USER_NAME` + `COACH_NAME` (Akli / Olivier), `updatedAt: 1` (constant : gagne face à un profil par défaut sans créer de bruit de synchro).
-- **Coach vide :** topbar « TON CARNET », résumé « Voici ma séance », étiquette « Conseil du coach » (`coachLabel()` dans lib/format.ts gère « d' » / « de »), partage « à ton coach ».
+- **Coach vide :** topbar = slogan (`APP_TAGLINE`), résumé « Voici ma séance », étiquette « Conseil du coach » (`coachLabel()` dans lib/format.ts gère « d' » / « de »), partage « à ton coach ».
 - `buildSummary(session, program, coachName)` reçoit le coach en paramètre (logique pure).
 - Modification : `saveProfile` dans AppShell met `updatedAt = Date.now()` ; fusion par `newest` dans `mergeStates`. Édition via `ProfilePanel` (Progression → Profil).
 
@@ -92,6 +93,7 @@ lib/
 ## 🔄 Règles de synchronisation (à respecter à chaque nouvelle fonctionnalité)
 - **Toute modification d'un exercice, programme, séance ou du profil doit mettre à jour `updatedAt`** (`Date.now()`), y compris le planning (`assignmentsUpdatedAt`). C'est ce qui décide quelle version gagne à la fusion.
 - **Ne jamais retirer un élément d'un tableau pour le supprimer** : on le marque `deleted: true` + `updatedAt` (« pierre tombale »). Sinon l'autre appareil le ressuscite. Les listes affichées filtrent `!deleted` ; l'historique des séances garde l'accès aux exercices supprimés via `getExercise`.
+- **Supprimer une séance** (`deleteSession` dans AppShell) = pierre tombale aussi : `deleted: true`, `exercises: {}`, `summary` retiré, `updatedAt`. Ne jamais supprimer la clé de `sessions`. `hasProgress()` renvoie false pour une séance supprimée, ce qui la masque partout.
 - Fusion par élément : le plus récent gagne, à égalité choix déterministe. `mergeStates` doit rester commutatif et idempotent (testé).
 - L'état entier est stocké en un seul JSON dans la table `app_state` (une ligne par utilisateur, numéro de version pour détecter les écritures simultanées). Si les données grossissent trop, passer à une table par type d'élément.
 - Déclencheurs : 2 s après une modification (`DEBOUNCE_MS`), retour sur l'app, retour du réseau, et vérification périodique **toutes les 24 h** (`POLL_MS = 86_400_000` dans `hooks/use-sync.ts`, valeur choisie volontairement). La synchro est facultative : sans configuration l'app reste 100 % locale.
@@ -103,6 +105,19 @@ lib/
 - Tous partagent la même URL de l'app et le même projet Supabase (clés publiques déjà dans `lib/supabase-config.ts`). Aucun changement de code nécessaire pour ajouter un ami.
 - Pas de changement de mot de passe dans l'app (à faire depuis le tableau de bord Supabase si besoin).
 - Les amis qui ne veulent pas de synchro n'ont rien à faire : tout reste dans leur localStorage.
+
+## 🗓️ Plusieurs séances le même jour + suppression
+- **Clé de séance :** `sessionKey(date, programId, run = 1)` (lib/workout.ts). Run 1 = `AAAA-MM-JJ__idProgramme` (compatible avec les anciennes sauvegardes) ; run n ≥ 2 = `…__n`, avec `SessionLog.run = n`.
+- **Onglet Séance :** `WorkoutView` garde le run affiché (`runPick`, par jour + programme). Par défaut = dernier run ayant de la progression (`listRuns`). Le bouton « Ajouter une autre séance ce jour » apparaît dès qu'une série est validée ; les pastilles « Séance 1 / 2… » apparaissent à partir de 2 séances. Usage prévu : faire une démo à des amis, puis supprimer les séances de l'historique.
+- **Libellé :** `sessionLabel()` ajoute « (n°2) » au nom du programme dans l'historique et la liste des dernières séances.
+- **Suppression :** Progression → Historique des séances → « Supprimer cette séance » (confirmation). Pierre tombale (voir « Règles de synchronisation »). Une séance supprimée peut être recréée : la nouvelle remplace la pierre tombale (`useWorkout` ignore une séance `deleted`).
+- L'historique liste toutes les séances avec progression (même sans « Terminer ») ; sans résumé, un message l'indique et le bouton Copier est masqué.
+
+## 💾 Sauvegarde : rappel d'export et stockage persistant
+- **Stockage persistant :** `requestPersistentStorage()` (lib/storage.ts), appelé au montage dans `use-app-state.ts`. Demande au navigateur de ne pas effacer les données ; il peut refuser, l'export reste la vraie protection.
+- **Rappel d'export :** `ExportReminder` (components/export-reminder.tsx), affiché sous la topbar. Visible si : au moins une séance avec progression, pas connecté à la synchro (ni en cours de chargement), dernière sauvegarde > `EXPORT_REMINDER_DAYS` (30 j ; sans date d'export, depuis la plus ancienne séance) et pas reporté. « Plus tard » masque le bandeau `EXPORT_SNOOZE_DAYS` (7 j). Réévalué à chaque changement d'onglet.
+- **Dates par appareil :** `fittracker:last-export` et `fittracker:export-snooze` (localStorage, via lib/storage.ts), **non synchronisées** et hors `AppState`.
+- **Export :** `downloadBackup()` (lib/backup.ts) télécharge le JSON et marque la date ; utilisé par le bandeau et par Progression → Sauvegarde. La restauration ne marque pas d'export.
 
 ## ⚙️ Comportements clés (à ne pas casser)
 - **Bande des jours (onglet Séance) :** `DayStrip` n'affiche **que les jours ayant un programme assigné** (les jours de repos sont masqués). La sélection par défaut (`AppShell`) est aujourd'hui s'il est programmé, sinon le prochain jour programmé de la semaine, sinon le dernier. Si le jour choisi à la main n'est plus programmé (planning modifié), on retombe sur la sélection par défaut. Sans aucun jour programmé : bande vide + état « Journée de repos » avec le bouton « Choisir une séance ». La bande est en flex (cartes `flex: 1 1 0`, largeur max 96 px) pour rester lisible avec peu de jours.
@@ -123,6 +138,7 @@ lib/
 - Interface et textes **en français**. Sentence case.
 - **Données :** ne jamais appeler `localStorage` en dehors de `lib/storage.ts`, ni Supabase en dehors de `lib/supabase-client.ts`. Tout nouveau champ de l'état doit être géré dans `normalizeState` (valeur par défaut pour les anciennes sauvegardes) et dans `mergeStates`.
 - **Noms affichés :** toujours via `useProfile()` ; ne jamais coder un prénom ou un coach en dur dans un composant.
+- **Textes de marque :** nom et slogan dans `lib/config.ts` (`APP_NAME`, `APP_TAGLINE`) : un seul endroit à modifier (titre de l'onglet + sous-titre de la topbar sans coach).
 - **React :** les fonctions passées à `setState(fn)` doivent rester pures (pas d'appel à un autre `setState` ni à un callback parent dedans).
 - **Hydratation :** l'état local n'est lu qu'après montage (`ready` dans `use-app-state`). Ne pas afficher de dates ou de données locales avant.
 - **Mobile à la salle :** cibles tactiles ≥ 44 px de haut (les boutons −/+ font 32 px de large pour 44 px de haut, faute de place) ; champs de saisie à **16 px minimum** (sinon iOS zoome) ; `inputMode="decimal"` / `"numeric"`.
@@ -138,6 +154,7 @@ lib/
 ## 🔑 Fichiers personnels de l'utilisateur
 - `lib/supabase-config.ts` contient l'URL et la clé publique Supabase de l'utilisateur, saisies par lui sur GitHub. **Ne pas le remplacer ni l'inclure dans une mise à jour** (sauf demande explicite) : cela couperait la synchronisation.
 - `lib/config.ts` : `USER_NAME = 'Akli'` (valeur confirmée par l'utilisateur) et `COACH_NAME = 'Olivier'` ne servent plus qu'à **migrer les anciennes sauvegardes** : ne pas les supprimer ni les écraser. `NEW_USER_NAME` (« Champion ») est le prénom des nouveaux utilisateurs.
+- `lib/config.ts` : `APP_TAGLINE` (slogan), `EXPORT_REMINDER_DAYS` (30) et `EXPORT_SNOOZE_DAYS` (7) sont modifiables librement.
 - `hooks/use-sync.ts` : **`POLL_MS = 86_400_000`** (24 h) est une valeur voulue par l'utilisateur. La conserver lors de toute modification de ce fichier. Le commentaire du fichier et le README indiquent bien « toutes les 24 heures ».
 
 ## ✍️ Contenus à remplacer par Olivier
@@ -153,11 +170,12 @@ Dans `lib/data.ts` : les **réglages machines**, les **conseils** (`coachTip`) d
 - [x] Boutons −/+ de part et d'autre du champ des reps ; pré-remplissage poids + reps depuis la dernière séance, série par série.
 - [x] Onglet Séance : la bande des jours n'affiche que les jours programmés (jours de repos masqués).
 - [x] Profil personnalisable (prénom, coach facultatif) pour que des amis utilisent l'app.
+- [x] Rappel d'export (bandeau après 30 jours), stockage persistant demandé au navigateur.
+- [x] Plusieurs séances le même jour (démo) + suppression d'une séance depuis l'historique.
 - [ ] Amis : partager l'URL, rappeler l'export JSON et l'ajout à l'écran d'accueil (iPhone) ; créer un compte Supabase à la demande (inscriptions fermées).
 - [ ] Programmes/glossaire d'Olivier : décider s'il faut des programmes neutres pour les amis.
-- [ ] Titre de l'onglet (`app/layout.tsx`) : le rendre neutre si besoin (« FitTracker »).
+- [x] Titre de l'onglet neutre + slogan modifiable (`lib/config.ts`).
 - [ ] Réactiver le bouton WhatsApp si besoin (`WHATSAPP_ENABLED` dans `share-modal.tsx`).
-- [ ] Boutons +/− sur le poids (pas de 2,5 kg).
 - [ ] Modifier la charge de départ et le temps de repos de chaque exercice depuis le formulaire de programme.
 - [x] Courbe de progression par exercice (meilleure charge par séance) + records : charge max, 1RM estimé, rep max.
 - [x] Empêcher la mise en veille de l'écran pendant l'utilisation (Wake Lock API).
@@ -169,6 +187,7 @@ Dans `lib/data.ts` : les **réglages machines**, les **conseils** (`coachTip`) d
 ## ⚠️ Limites connues
 - Sans synchronisation, les données restent sur l'appareil : effacer les données du navigateur les supprime. Avec la synchronisation, le cloud sert de copie. L'onglet **Progression** permet aussi d'exporter/restaurer un fichier JSON.
 - Safari iOS peut effacer les données d'un site non ouvert depuis environ 7 jours : conseiller aux amis d'ajouter l'app à l'écran d'accueil et d'exporter régulièrement.
+- Stockage persistant : `navigator.storage.persist()` est une demande, le navigateur peut refuser (Firefox demande à l'utilisateur ; Safari iOS l'accorde surtout aux apps ajoutées à l'écran d'accueil). L'export reste la vraie protection.
 - Synchronisation : pas de temps réel (vérification 2 s après une modification, au retour sur l'app / du réseau, et toutes les 24 h). Supprimer un exercice utilisé dans un programme le fait disparaître de ce programme (les séances passées le gardent). Les projets Supabase gratuits peuvent être mis en pause après une période d'inactivité (pour tout le monde).
 - Modifier un programme ne change pas les séances déjà enregistrées : seuls les exercices ajoutés apparaissent dans une séance du jour déjà commencée (les exercices retirés ou les séries/reps modifiées y restent tels quels). Les reps cibles modifiées ne se voient que sur un exercice sans historique, car le pré-remplissage reprend la dernière séance.
 - Historique des séances : seules les séances terminées après l'ajout de `summary` y apparaissent (les anciennes n'ont pas de résumé). Le résumé est figé : si tu modifies une série après avoir terminé, rappuie sur « Terminer, sauvegarder & partager » pour le mettre à jour.
