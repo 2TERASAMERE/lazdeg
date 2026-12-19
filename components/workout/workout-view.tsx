@@ -14,6 +14,7 @@ import { countSets, describeBestSet, hasProgress, isExerciseComplete, listRuns }
 import { DayStrip } from './day-strip'
 import { ExerciseCard } from './exercise-card'
 import { ShareModal } from './share-modal'
+import { findRecordSetIndex } from '@/lib/records'
 
 interface Props {
   week: WeekDay[]
@@ -187,6 +188,9 @@ export function WorkoutView({
                 exercise={exercise}
                 log={session.exercises[exercise.id]}
                 previous={describeBestSet(lastSession?.exercises[exercise.id], exercise.kind)}
+                recordIndex={
+                  exercise.kind === 'strength' ? findRecordSetIndex(state.sessions, session, exercise.id) : -1
+                }
                 expanded={openId === exercise.id}
                 onToggleExpanded={() =>
                   setManualOpen({ sessionId: session.id, id: openId === exercise.id ? null : exercise.id })
