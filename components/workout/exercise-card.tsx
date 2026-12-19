@@ -1,8 +1,8 @@
-import { ChevronRight, History, Sparkles, TimerReset } from 'lucide-react'
+import { ChevronRight, History, Sparkles, TimerReset, Trophy } from 'lucide-react'
 import { ExerciseIcon } from '@/components/exercise-icon'
 import { useProfile } from '@/hooks/use-profile'
 import { REST_PRESETS } from '@/lib/config'
-import { coachLabel, formatClock, formatRestLabel } from '@/lib/format'
+import { coachLabel, formatClock, formatRestLabel, formatWeight } from '@/lib/format'
 import type { Exercise, ExerciseLog } from '@/lib/types'
 import { SetRow } from './set-row'
 
@@ -12,6 +12,8 @@ interface Props {
   log: ExerciseLog
   /** Texte de rappel de la séance précédente (« 80 kg × 10 ») ou null. */
   previous: string | null
+  /** Index de la série qui bat le record de l'exercice, ou -1. */
+  recordIndex: number
   expanded: boolean
   onToggleExpanded: () => void
   onField: (setIndex: number, field: 'weight' | 'reps', value: string) => void
@@ -25,6 +27,7 @@ export function ExerciseCard({
   exercise,
   log,
   previous,
+  recordIndex,
   expanded,
   onToggleExpanded,
   onField,
@@ -36,6 +39,7 @@ export function ExerciseCard({
   const cardio = exercise.kind === 'cardio'
   const doneCount = log.sets.filter((s) => s.done).length
   const complete = doneCount === log.sets.length
+  const recordSet = recordIndex >= 0 ? log.sets[recordIndex] : undefined
 
   return (
     <article className={expanded ? 'exercise-card is-expanded' : 'exercise-card'}>
@@ -72,6 +76,18 @@ export function ExerciseCard({
             <History size={14} /> Dernière séance <strong>{previous ?? '—'}</strong>
           </div>
 
+          {recordSet && (
+            <div className="record-banner" role="status">
+              <Trophy size={14} />
+              <span>
+                Nouveau record :{' '}
+                <strong>
+                  {formatWeight(recordSet.weight)} kg × {recordSet.reps}
+                </strong>
+              </span>
+            </div>
+          )}
+
           {!cardio && (
             <div className="rest-presets" role="group" aria-label={`Temps de repos pour ${exercise.name}`}>
               <TimerReset size={14} />
@@ -104,6 +120,7 @@ export function ExerciseCard({
                 number={i + 1}
                 set={set}
                 kind={exercise.kind}
+                record={i === recordIndex}
                 onChange={(field, value) => onField(i, field, value)}
                 onToggle={() => onToggleSet(i)}
               />
