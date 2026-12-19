@@ -95,3 +95,48 @@ export function buildExerciseStats(
     perSession,
   }
 }
+
+/** `other` a eu lieu avant `session` (même jour : départ plus tôt). */
+const isEarlier = (other: SessionLog, session: SessionLog) =>
+  other.id !== session.id &&
+  (other.date < session.date || (other.date === session.date && other.startedAt < session.startedAt))
+
+/**
+ * Index de la série de `session` qui bat le meilleur résultat des séances antérieures (même exercice), ou -1.
+ * Une seule série par exercice : la meilleure de la séance. Pas de record tant qu'il n'y a pas d'historique.
+ */
+export function findRecordSetIndex(
+  sessions: Record<string, SessionLog>,
+  session: SessionLog,
+  exerciseId: string,
+): number {
+  const log = session.exercises[exerciseId]
+  if (!log) return -1
+
+  let previous: SetRecord | undefined
+  for (const other of Object.values(sessions)) {
+    if (!isEarlier(other, session)) continue
+    for (const set of validSets(other, exerciseId)) {
+      if (isBetter(set, previous)) previous = set
+    }
+  }
+  if (!previous) return -1
+
+  let best: SetRecord | undefined
+  let bestIndex = -1
+  for (let i = 0; i < log.sets.length; i++) {
+    const s = log.sets[i]
+    if (!s.done) continue
+    const candidate: SetRecord = {
+      weight: parseNumber(s.weight),
+      reps: Math.round(parseNumber(s.reps)),
+      date: session.date,
+    }
+    if (candidate.weight <= 0 || candidate.reps <= 0) continue
+    if (isBetter(candidate, best)) {
+      best = candidate
+      bestIndex = i
+    }
+  }
+  return best && isBetter(best, previous) ? bestIndex : -1
+}
