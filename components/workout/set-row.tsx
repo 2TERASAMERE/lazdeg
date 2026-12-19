@@ -1,17 +1,19 @@
-import { Check, Minus, Plus } from 'lucide-react'
+import { Check, Minus, Plus, Trophy } from 'lucide-react'
 import type { ExerciseKind, SetLog } from '@/lib/types'
 
 interface Props {
   number: number
   set: SetLog
   kind: ExerciseKind
+  /** Cette série bat le record de l'exercice : un trophée remplace le numéro. */
+  record?: boolean
   onChange: (field: 'weight' | 'reps', value: string) => void
   onToggle: () => void
 }
 
 const selectAll = (e: React.FocusEvent<HTMLInputElement>) => e.currentTarget.select()
 
-export function SetRow({ number, set, kind, onChange, onToggle }: Props) {
+export function SetRow({ number, set, kind, record = false, onChange, onToggle }: Props) {
   const cardio = kind === 'cardio'
   const classes = ['set-row', cardio ? 'cardio' : '', set.done ? 'set-done' : ''].filter(Boolean).join(' ')
 
@@ -22,7 +24,12 @@ export function SetRow({ number, set, kind, onChange, onToggle }: Props) {
 
   return (
     <div className={classes}>
-      <span className="set-number">{number}</span>
+      <span
+        className={record ? 'set-number is-record' : 'set-number'}
+        aria-label={record ? `Série ${number} : record battu` : undefined}
+      >
+        {record ? <Trophy size={15} /> : number}
+      </span>
       {!cardio && (
         <>
           <input
