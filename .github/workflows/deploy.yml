@@ -42,6 +42,9 @@ jobs:
         env:
           BASE_PATH: /${{ github.event.repository.name }}
 
+      - name: Versionner le service worker
+        run: sed -i "s/__BUILD_ID__/${GITHUB_SHA}/g" out/sw.js
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
