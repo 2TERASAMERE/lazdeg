@@ -11,6 +11,7 @@ import { hasProgress, sessionLabel, sessionVolume } from '@/lib/workout'
 import { SessionHistory } from './session-history'
 import { ProfilePanel } from './profile-panel'
 import { ExerciseRecords } from './exercise-records'
+import { InstallPanel } from './install-panel'
 
 interface Props {
   /** Contenu affiché avant la sauvegarde (panneau de synchronisation). */
@@ -171,6 +172,8 @@ export function ProgressView({ children, state, todayIso, onImport, onSaveProfil
            <ProfilePanel key={state.profile.updatedAt} profile={state.profile} onSave={onSaveProfile} />
 
       {children}
+
+      <InstallPanel />
 
       <div className="panel">
         <div className="panel-heading">
