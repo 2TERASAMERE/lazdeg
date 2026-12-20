@@ -16,7 +16,7 @@ export const NEW_USER_NAME = 'Champion'
  * Change-les ici quand tu veux. Autres idées : « Ton carnet de muscu », « Série après série », « Un jour, une séance ».
  */
 export const APP_NAME = 'FitTracker'
-export const APP_TAGLINE = 'Chaque série compte'
+export const APP_TAGLINE = 'Chaque série compte !'
 
 /** Rappel de sauvegarde : jours avant le bandeau, et durée du report avec « Plus tard ». */
 export const EXPORT_REMINDER_DAYS = 30
