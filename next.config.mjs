@@ -7,6 +7,8 @@ const nextConfig = {
   // Génère un site 100 % statique dans le dossier `out/` (HTML, CSS, JS).
   output: 'export',
   basePath,
+  // Utilisé par le service worker et le manifest (components/pwa-register.tsx, app/layout.tsx).
+  env: { NEXT_PUBLIC_BASE_PATH: basePath ?? '' },
   images: {
     unoptimized: true,
   },
