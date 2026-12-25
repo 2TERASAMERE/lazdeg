@@ -12,7 +12,7 @@ Utilisateurs : **Akli** (propriétaire) et ses amis, sur la même URL. Chacun a 
 3. **Étape 3 (En cours) :** dépôt sur **GitHub** + publication **GitHub Pages**, tests réels à la salle, ajustement des contenus d'Olivier.
 4. **Étape 4 (Réalisée, à activer) :** synchronisation **Supabase** multi-appareils + glossaire éditable. Activation = étapes du README (clés dans `lib/supabase-config.ts`).
 5. **Étape 5 (Réalisée) :** profil personnalisable (prénom, coach facultatif) pour ouvrir l'app à des amis.
-6. **Étape 6 (À venir) :** application mobile (voir « Feuille de route »).
+6. **Étape 6 (Réalisée, à tester sur iPhone) :** PWA installable (manifest, icônes, service worker versionné, aide dans Progression). Reste : Capacitor / notifications si besoin du store.
 
 ## 🚀 Stack & commandes
 - **Framework :** Next.js 16 (App Router), React 19, TypeScript strict
@@ -21,10 +21,11 @@ Utilisateurs : **Akli** (propriétaire) et ses amis, sur la même URL. Chacun a 
 - **Gestionnaire de paquets :** pnpm
 - **Cloud :** Supabase (Auth e-mail/mot de passe + une table `app_state`, voir `supabase/setup.sql`), client `@supabase/supabase-js` chargé à la demande
 - **Hébergement :** GitHub Pages via export statique (`output: 'export'` dans `next.config.mjs`) ; déploiement automatique par `.github/workflows/deploy.yml`
+- **PWA :** `public/manifest.webmanifest` + `public/sw.js` + icônes PNG (voir section « PWA »)
 
 ```bash
 pnpm install
-pnpm dev         # http://localhost:3000
+pnpm dev         # http://localhost:3000 (pas de service worker en dev)
 pnpm typecheck   # vérification TypeScript (à lancer avant chaque commit)
 pnpm build       # export statique dans out/ (échoue si une erreur TypeScript existe)
 ```
@@ -32,17 +33,22 @@ pnpm build       # export statique dans out/ (échoue si une erreur TypeScript e
 ## 🗂️ Architecture
 ```
 app/
-  layout.tsx            Layout global (lang="fr", dark, viewport mobile). Titre et description depuis lib/config.ts (APP_NAME, APP_TAGLINE)
+  layout.tsx            Layout global (lang="fr", dark, viewport mobile). Titre et description depuis lib/config.ts (APP_NAME, APP_TAGLINE). Lie le manifest et l'apple-touch-icon (avec NEXT_PUBLIC_BASE_PATH), meta iOS plein écran (appleWebApp), monte <PwaRegister />
   page.tsx              Rend <AppShell />
   globals.css           Tous les styles + variables de thème
-  icon.svg              Icône de l'app
+  icon.svg              Icône de l'app (source des icônes PNG)
+public/
+  manifest.webmanifest  Manifest PWA (URLs relatives : compatible sous-dossier GitHub Pages)
+  sw.js                 Service worker (cache versionné ; __BUILD_ID__ remplacé au déploiement)
+  icons/                icon-192.png · icon-512.png · icon-maskable-512.png · apple-touch-icon.png (générés depuis app/icon.svg)
 components/
   app-shell.tsx         Onglets, semaine, programmes (créer/modifier/supprimer), chrono, profil (ProfileProvider) — point d'entrée client
   topbar.tsx · bottom-nav.tsx · rest-timer-toast.tsx · exercise-icon.tsx · sync-panel.tsx · export-reminder.tsx (bandeau de rappel de sauvegarde)
+  pwa-register.tsx      Enregistre le service worker (production uniquement) et lui envoie les fichiers déjà chargés
   workout/              Séance : workout-view (plusieurs séances par jour), day-strip (n'affiche que les jours programmés), exercise-card, set-row (saisie + boutons −/+ de part et d'autre des reps, trophée si record), share-modal (bouton WhatsApp désactivé)
   program/              program-view (planning hebdo + liste des programmes) · program-form (création/édition, séries/reps, glisser-déposer)
   glossary/             glossary-view (fiches + ajout/modif/suppression) · exercise-form
-  progress/             progress-view (stats + profil + export/import de sauvegarde) · session-history (liste déroulante des séances avec progression, résumé copiable, suppression) · exercise-records (records par exercice) · profile-panel (prénom + coach)
+  progress/             progress-view (stats + profil + synchro + installation + export/import de sauvegarde) · session-history (liste déroulante des séances avec progression, résumé copiable, suppression) · exercise-records (records par exercice) · profile-panel (prénom + coach) · install-panel (aide « Installer l'app » iPhone/Android, état « installée » via display-mode: standalone)
   ui/button.tsx         Composant shadcn (non utilisé pour l'instant)
 hooks/
   use-app-state.ts      État global + chargement/sauvegarde automatique
@@ -119,6 +125,16 @@ lib/
 - **Dates par appareil :** `fittracker:last-export` et `fittracker:export-snooze` (localStorage, via lib/storage.ts), **non synchronisées** et hors `AppState`.
 - **Export :** `downloadBackup()` (lib/backup.ts) télécharge le JSON et marque la date ; utilisé par le bandeau et par Progression → Sauvegarde. La restauration ne marque pas d'export.
 
+## 📲 PWA (installation écran d'accueil + hors ligne)
+- **Manifest :** `public/manifest.webmanifest`, chemins **relatifs** (`start_url: "./"`, `scope: "./"`, icônes `icons/…`) : obligatoire pour le sous-dossier GitHub Pages. Lié dans `app/layout.tsx` avec `NEXT_PUBLIC_BASE_PATH` (défini dans `next.config.mjs` à partir de `BASE_PATH`).
+- **Service worker :** `public/sw.js`, enregistré par `components/pwa-register.tsx` avec `${BASE_PATH}/sw.js` et le scope `${BASE_PATH}/`. **Production uniquement** (pas en `pnpm dev`).
+- **Stratégie :** `/_next/static/` = cache d'abord (fichiers hachés) ; tout le reste = réseau d'abord (timeout 4 s) puis cache ; les requêtes cross-origin (Supabase) ne sont jamais interceptées. Au premier chargement, la page envoie ses fichiers au SW (message `CACHE_URLS`) pour que l'ouverture à froid hors ligne marche dès la 1re visite.
+- **Mises à jour :** `sw.js` contient `__BUILD_ID__`, remplacé par `GITHUB_SHA` dans `deploy.yml` (étape « Versionner le service worker »). Chaque déploiement change donc `sw.js` : le navigateur le met à jour, `skipWaiting` + `clients.claim` l'activent, `activate` supprime les anciens caches. **Ne pas retirer ce `sed`**, sinon les anciennes versions restent en cache.
+- **iOS :** `appleWebApp` (plein écran, barre d'état `black`), `apple-touch-icon` 180 px plein cadre. L'app installée a un **stockage séparé de Safari** : exporter/restaurer ou synchroniser avant d'installer (texte dans `install-panel.tsx`). Une app installée échappe à l'effacement après ~7 jours.
+- **Icônes :** générées depuis `app/icon.svg` (192/512 arrondies, maskable avec marge de sécurité 78 %, apple plein cadre). À régénérer si `icon.svg` change.
+- **Aide dans l'app :** `InstallPanel` (Progression, après la synchro) : étapes iPhone/Android ; affiche « App installée » en mode `standalone`.
+- **Ne touche pas** aux données ni à la synchro.
+
 ## ⚙️ Comportements clés (à ne pas casser)
 - **Bande des jours (onglet Séance) :** `DayStrip` n'affiche **que les jours ayant un programme assigné** (les jours de repos sont masqués). La sélection par défaut (`AppShell`) est aujourd'hui s'il est programmé, sinon le prochain jour programmé de la semaine, sinon le dernier. Si le jour choisi à la main n'est plus programmé (planning modifié), on retombe sur la sélection par défaut. Sans aucun jour programmé : bande vide + état « Journée de repos » avec le bouton « Choisir une séance ». La bande est en flex (cartes `flex: 1 1 0`, largeur max 96 px) pour rester lisible avec peu de jours.
 - **Validation rapide :** bouton ✓ de 44 px. Valider une série lance le chrono avec le repos de l'exercice (préréglages 0:30 / 1:00 / 1:30 / 2:00), **sauf** pour le cardio (repos = 0) et pour la **toute dernière série** de la séance.
@@ -144,7 +160,7 @@ lib/
 - **Hydratation :** l'état local n'est lu qu'après montage (`ready` dans `use-app-state`). Ne pas afficher de dates ou de données locales avant.
 - **Mobile à la salle :** cibles tactiles ≥ 44 px de haut (les boutons −/+ font 32 px de large pour 44 px de haut, faute de place) ; champs de saisie à **16 px minimum** (sinon iOS zoome) ; `inputMode="decimal"` / `"numeric"`.
 - **Styles :** ajouter des classes dans `globals.css` en réutilisant les variables (`--primary`, `--amber`…). Pas de nouvelles dépendances sans en discuter (le glisser-déposer des programmes est fait à la main, sans bibliothèque).
-- **Site statique obligatoire :** pas d'API routes, de Server Actions, de middleware ni de rendu dynamique côté serveur (ils casseraient l'export GitHub Pages et le futur Capacitor). Le workflow définit `BASE_PATH=/nom-du-depot` ; en local il est vide. Pour les liens et images, rester sur les composants/chemins Next (le `basePath` est géré automatiquement).
+- **Site statique obligatoire :** pas d'API routes, de Server Actions, de middleware ni de rendu dynamique côté serveur (ils casseraient l'export GitHub Pages et le futur Capacitor). Le workflow définit `BASE_PATH=/nom-du-depot` ; en local il est vide. Pour les liens et images, rester sur les composants/chemins Next (le `basePath` est géré automatiquement). **Exception :** les fichiers de `public/` référencés à la main (manifest, `sw.js`, icônes) doivent utiliser `NEXT_PUBLIC_BASE_PATH` ou des chemins relatifs.
 - **Avant de livrer :** `pnpm typecheck` et `pnpm build` doivent passer. `ignoreBuildErrors` a été retiré volontairement.
 
 ## 🎨 Directives de style & UI/UX
@@ -181,15 +197,16 @@ Dans `lib/data.ts` : les **réglages machines**, les **conseils** (`coachTip`) d
 - [x] Courbe de progression par exercice (meilleure charge par séance) + records : charge max, 1RM estimé, rep max.
 - [x] Badge « record » en séance (trophée sur la série qui bat le meilleur poids de l'exercice).
 - [x] Empêcher la mise en veille de l'écran pendant l'utilisation (Wake Lock API).
+- [x] PWA : manifest + icônes PNG + service worker versionné + aide d'installation dans Progression.
+- [ ] Tester la PWA sur iPhone : installation, ouverture en mode avion, mise à jour après un nouveau déploiement.
 - [ ] Ajouter des tests automatisés (Vitest + Testing Library) ; le flux validation → chrono → sauvegarde → résumé a été vérifié ainsi en local mais les tests ne sont pas dans le dépôt.
-- [ ] **Application mobile :**
-  1. *PWA* : manifest + icônes PNG 192/512 + service worker → installable depuis le navigateur.
-  2. *Capacitor* (si besoin du store ou de notifications) : garder l'app **exportable en statique** (`output: 'export'`), donc pas d'API routes ni de Server Actions côté Next ; notifications locales pour le chrono quand l'app est en arrière-plan (limite actuelle : écran verrouillé = pas de bip).
+- [ ] **Application mobile (suite) :** *Capacitor* (si besoin du store ou de notifications) : garder l'app **exportable en statique** (`output: 'export'`), donc pas d'API routes ni de Server Actions côté Next ; notifications locales pour le chrono quand l'app est en arrière-plan (limite actuelle : écran verrouillé = pas de bip).
 
 ## ⚠️ Limites connues
 - Sans synchronisation, les données restent sur l'appareil : effacer les données du navigateur les supprime. Avec la synchronisation, le cloud sert de copie. L'onglet **Progression** permet aussi d'exporter/restaurer un fichier JSON.
-- Safari iOS peut effacer les données d'un site non ouvert depuis environ 7 jours : conseiller aux amis d'ajouter l'app à l'écran d'accueil et d'exporter régulièrement.
+- Safari iOS peut effacer les données d'un site non ouvert depuis environ 7 jours : conseiller aux amis d'installer l'app sur l'écran d'accueil (PWA) et d'exporter régulièrement.
 - Stockage persistant : `navigator.storage.persist()` est une demande, le navigateur peut refuser (Firefox demande à l'utilisateur ; Safari iOS l'accorde surtout aux apps ajoutées à l'écran d'accueil). L'export reste la vraie protection.
+- PWA : sur iPhone, l'app installée et Safari ont des stockages séparés (exporter/restaurer ou synchroniser avant d'installer). Le chrono en arrière-plan (écran verrouillé) reste sans bip : il faudrait des notifications push (serveur). Après un déploiement, la nouvelle version s'affiche à la 1re ouverture en ligne (réseau d'abord). Pas de service worker en `pnpm dev`.
 - Synchronisation : pas de temps réel (vérification 2 s après une modification, au retour sur l'app / du réseau, et toutes les 24 h). Supprimer un exercice utilisé dans un programme le fait disparaître de ce programme (les séances passées le gardent). Les projets Supabase gratuits peuvent être mis en pause après une période d'inactivité (pour tout le monde).
 - Modifier un programme ne change pas les séances déjà enregistrées : seuls les exercices ajoutés apparaissent dans une séance du jour déjà commencée (les exercices retirés ou les séries/reps modifiées y restent tels quels). Les reps cibles modifiées ne se voient que sur un exercice sans historique, car le pré-remplissage reprend la dernière séance.
 - Historique des séances : seules les séances terminées après l'ajout de `summary` y apparaissent (les anciennes n'ont pas de résumé). Le résumé est figé : si tu modifies une série après avoir terminé, rappuie sur « Terminer, sauvegarder & partager » pour le mettre à jour.
