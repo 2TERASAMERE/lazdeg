@@ -2,17 +2,19 @@
 
 import { useMemo, useState } from 'react'
 import { Trophy } from 'lucide-react'
-import { formatDayMonth, formatShortDate } from '@/lib/dates'
-import { formatCompact, formatNumber, pluralize } from '@/lib/format'
+import { formatShortDate } from '@/lib/dates'
+import { formatNumber, pluralize } from '@/lib/format'
 import { buildExerciseStats, exercisesWithRecords, setVolume } from '@/lib/records'
 import type { SessionLog } from '@/lib/types'
+import { ExerciseChart } from './exercise-chart'
 
 interface Props {
   sessions: Record<string, SessionLog>
+  todayIso: string
 }
 
-/** Records par exercice : record (charge × reps), 1RM estimé, rep max et évolution de la meilleure charge. */
-export function ExerciseRecords({ sessions }: Props) {
+/** Records par exercice : record (charge × reps), 1RM estimé, rep max et courbe d'évolution. */
+export function ExerciseRecords({ sessions, todayIso }: Props) {
   const [pickedId, setPickedId] = useState('')
 
   const options = exercisesWithRecords(sessions)
@@ -21,9 +23,6 @@ export function ExerciseRecords({ sessions }: Props) {
     () => (selectedId ? buildExerciseStats(sessions, selectedId) : null),
     [sessions, selectedId],
   )
-
-  const last = stats?.perSession.slice(-8) ?? []
-  const maxWeight = Math.max(1, ...last.map((s) => s.weight))
 
   return (
     <div className="panel">
@@ -77,6 +76,9 @@ export function ExerciseRecords({ sessions }: Props) {
             </div>
           </div>
 
+          <p className="picker-title rm-title">ÉVOLUTION</p>
+          <ExerciseChart key={selectedId} points={stats.perSession} todayIso={todayIso} />
+
           <p className="picker-title rm-title">REP MAX</p>
           <div className="rm-list">
             {stats.repMax.map((r) => {
@@ -93,26 +95,6 @@ export function ExerciseRecords({ sessions }: Props) {
                 </div>
               )
             })}
-          </div>
-
-          <p className="picker-title rm-title">MEILLEURE CHARGE PAR SÉANCE</p>
-          <div className="chart">
-            <div className="chart-y">
-              <span>{formatCompact(maxWeight)}</span>
-              <span>{formatCompact(maxWeight / 2)}</span>
-              <span>0</span>
-            </div>
-            <div className="bars">
-              {last.map((s, i) => (
-                <div className="bar-group" key={`${s.date}-${i}`}>
-                  <div
-                    className="bar"
-                    style={{ height: `${Math.max(6, Math.round((s.weight / maxWeight) * 100))}%` }}
-                  />
-                  <span>{formatDayMonth(s.date)}</span>
-                </div>
-              ))}
-            </div>
           </div>
         </>
       )}
