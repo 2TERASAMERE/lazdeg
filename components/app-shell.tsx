@@ -82,15 +82,22 @@ export function AppShell() {
       ),
     }))
 
-  const deleteProgram = (programId: string) =>
-    update((s) => ({
-      ...s,
-      customPrograms: s.customPrograms.map((p) =>
-        p.id === programId ? { ...p, deleted: true, updatedAt: Date.now() } : p,
-      ),
-      assignments: s.assignments.map((id) => (id === programId ? null : id)),
-      assignmentsUpdatedAt: Date.now(),
-    }))
+    const deleteProgram = (programId: string) => {
+    const base = programs.find((p) => p.id === programId)
+    if (!base) return
+    const now = Date.now()
+    update((s) => {
+      const exists = s.customPrograms.some((p) => p.id === programId)
+      return {
+        ...s,
+        customPrograms: exists
+          ? s.customPrograms.map((p) => (p.id === programId ? { ...p, deleted: true, updatedAt: now } : p))
+          : [...s.customPrograms, { ...base, deleted: true, updatedAt: now }],
+        assignments: s.assignments.map((id) => (id === programId ? null : id)),
+        assignmentsUpdatedAt: now,
+      }
+    })
+  }
 
   const saveExercise = (exercise: Exercise) =>
     update((s) => {
