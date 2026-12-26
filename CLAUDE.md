@@ -61,7 +61,7 @@ lib/
   types.ts              Modèle de données
   data.ts               Catalogue des exercices + programmes d'Olivier + planning par défaut
   workout.ts            Logique pure : brouillon de séance (pré-remplissage), volume, durée de séance, historique, ajout des nouveaux exercices à une séance en cours, numéros de séance du jour (listRuns, sessionKey avec run), libellé (sessionLabel)
-  records.ts            Logique pure : records par exercice (charge max, 1RM estimé, rep max, meilleure série par séance) + findRecordSetIndex (badge record en séance)
+  records.ts            Logique pure : records par exercice (record = charge × reps, 1RM estimé, rep max, meilleure charge par séance) + findRecordSetIndex (badge record en séance)
   summary.ts            Génère le texte de résumé (partage + historique) ; reçoit le nom du coach en paramètre
   storage.ts            ⭐ SEUL accès au localStorage + normalisation/migration des sauvegardes (dont le profil), dates d'export/report du rappel, demande de stockage persistant
   backup.ts             Téléchargement du fichier de sauvegarde JSON (marque la date d'export)
@@ -78,7 +78,7 @@ lib/
 - `SessionLog` : séance réalisée un jour donné. Clé = `AAAA-MM-JJ__idProgramme` (2e séance du même programme le même jour : `…__2`). Contient, par exercice, les séries `{weight, reps, done}`, la note de ressenti (texte multiligne) et le repos choisi. `summary?` = résumé texte figé à la fin de la séance (voir « Partage »). `run?` = numéro si plusieurs séances du même programme le même jour (absent = 1). `deleted?` = pierre tombale (exercices vidés).
 - `Profile` : `userName`, `coachName` (peut être vide), `updatedAt`.
 - `AppState` : `exercises` (catalogue complet, modifiable, copié depuis `DEFAULT_EXERCISES` au premier lancement), `customPrograms`, `assignments` (7 jours, lundi → dimanche) + `assignmentsUpdatedAt`, `profile`, `sessions`.
-- Les programmes d'Olivier restent dans `lib/data.ts` (non sauvegardés, non modifiables directement). Les exercices, eux, vivent dans l'état : ils sont éditables et synchronisés.
+- Les programmes d'Olivier restent dans `lib/data.ts` (non modifiables directement ; modifiables par duplication, supprimables via une pierre tombale dans `customPrograms`, voir « Programmes »). Les exercices, eux, vivent dans l'état : ils sont éditables et synchronisés.
 - **Catalogue :** `getExercise(id)` (lib/data.ts) lit un registre mis à jour par `setCatalog(state.exercises)` à chaque rendu de `AppShell`. La logique pure (volume, résumé, historique) l'utilise sans recevoir le catalogue en paramètre.
 
 ## 👤 Profil (prénom, coach)
@@ -90,6 +90,7 @@ lib/
 
 ## 🧩 Programmes (création, modification, ordre)
 - **Programmes d'Olivier** (`lib/data.ts`) : lecture seule. Le bouton « Dupliquer pour modifier » en crée une copie (`custom-…`, nom « … (copie) ») qui s'ouvre directement en édition.
+- **Supprimer un programme d'Olivier :** bouton « Supprimer » (confirmation). `deleteProgram` (AppShell) ajoute dans `customPrograms` une **pierre tombale portant le même id** que le programme par défaut (`deleted: true`, `updatedAt`), et le `useMemo` `programs` (AppShell) retire les programmes par défaut qui ont une pierre tombale. La fusion par id (`mergeById`) gère déjà la synchro. Pas de bouton de restauration (le programme se recrée à la main avec +).
 - **Programmes personnalisés** (id commençant par `custom-`, voir `isCustomProgram`) : modifiables et supprimables via `ProgramForm`. `AppShell` expose `createProgram`, `updateProgram` (met `updatedAt`) et `deleteProgram` (pierre tombale).
 - **`ProgramForm`** sert à créer **et** à modifier. Pour chaque exercice : séries et reps (durée en minutes pour le cardio). Les champs sont gardés en texte pendant la saisie puis bornés à l'enregistrement (séries 1–10, reps 1–100, cardio 1–180 min). Les `startWeight` et `restSeconds` existants sont conservés ; un exercice ajouté prend 3 × 10, repos 60 s (cardio : 1 série, repos 0).
 - **Changer l'ordre :** poignée ⠿ (`.drag-handle`) avec *pointer events* (aucune dépendance), donc au doigt et à la souris. Au clavier : flèches haut/bas sur la poignée. La poignée doit garder `touch-action: none`, sinon la page défile au lieu de glisser.
@@ -98,7 +99,7 @@ lib/
 
 ## 🔄 Règles de synchronisation (à respecter à chaque nouvelle fonctionnalité)
 - **Toute modification d'un exercice, programme, séance ou du profil doit mettre à jour `updatedAt`** (`Date.now()`), y compris le planning (`assignmentsUpdatedAt`). C'est ce qui décide quelle version gagne à la fusion.
-- **Ne jamais retirer un élément d'un tableau pour le supprimer** : on le marque `deleted: true` + `updatedAt` (« pierre tombale »). Sinon l'autre appareil le ressuscite. Les listes affichées filtrent `!deleted` ; l'historique des séances garde l'accès aux exercices supprimés via `getExercise`.
+- **Ne jamais retirer un élément d'un tableau pour le supprimer** : on le marque `deleted: true` + `updatedAt` (« pierre tombale »). Sinon l'autre appareil le ressuscite. Les listes affichées filtrent `!deleted` ; l'historique des séances garde l'accès aux exercices supprimés via `getExercise`. Un programme d'Olivier supprimé = pierre tombale de même id dans `customPrograms` (jamais un simple filtrage local).
 - **Supprimer une séance** (`deleteSession` dans AppShell) = pierre tombale aussi : `deleted: true`, `exercises: {}`, `summary` retiré, `updatedAt`. Ne jamais supprimer la clé de `sessions`. `hasProgress()` renvoie false pour une séance supprimée, ce qui la masque partout.
 - Fusion par élément : le plus récent gagne, à égalité choix déterministe. `mergeStates` doit rester commutatif et idempotent (testé).
 - L'état entier est stocké en un seul JSON dans la table `app_state` (une ligne par utilisateur, numéro de version pour détecter les écritures simultanées). Si les données grossissent trop, passer à une table par type d'élément.
@@ -137,7 +138,7 @@ lib/
 
 ## ⚙️ Comportements clés (à ne pas casser)
 - **Bande des jours (onglet Séance) :** `DayStrip` n'affiche **que les jours ayant un programme assigné** (les jours de repos sont masqués). La sélection par défaut (`AppShell`) est aujourd'hui s'il est programmé, sinon le prochain jour programmé de la semaine, sinon le dernier. Si le jour choisi à la main n'est plus programmé (planning modifié), on retombe sur la sélection par défaut. Sans aucun jour programmé : bande vide + état « Journée de repos » avec le bouton « Choisir une séance ». La bande est en flex (cartes `flex: 1 1 0`, largeur max 96 px) pour rester lisible avec peu de jours.
-- **Validation rapide :** bouton ✓ de 44 px. Valider une série lance le chrono avec le repos de l'exercice (préréglages 0:30 / 1:00 / 1:30 / 2:00), **sauf** pour le cardio (repos = 0) et pour la **toute dernière série** de la séance.
+- **Validation rapide :** bouton ✓ de 44 px. Valider une série lance le chrono avec le repos de l'exercice (préréglages 1:00 / 1:30 / 2:00, `REST_PRESETS` dans `lib/config.ts` ; le 0:30 a été retiré), **sauf** pour le cardio (repos = 0) et pour la **toute dernière série** de la séance.
 - **Saisie des reps :** chaque série a un champ texte (clavier numérique) **entouré de deux boutons** : **−** à gauche, **+** à droite (`.stepper` dans `set-row.tsx`, ordre : −, champ, +). Les boutons partent de la valeur saisie (vide = 0), ne descendent jamais sous 0 et passent par `onChange('reps', …)`, donc par `setField` qui filtre déjà les caractères. Même fonctionnement pour la durée du cardio. Le champ prend la place restante (`flex: 1 1 0`). La colonne des reps est plus large que celle du poids (`1.7fr`) pour loger les boutons.
 - **Note de ressenti :** `<textarea>` (2 lignes minimum, redimensionnable) : Entrée = retour à la ligne. Les retours à la ligne sont conservés dans le résumé envoyé au coach.
 - **Enchaînement :** quand un exercice est terminé, le suivant s'ouvre automatiquement.
@@ -148,8 +149,8 @@ lib/
 - **Partage :** `buildSummary()` produit le texte ; partage natif et copie. Le bouton WhatsApp (`wa.me`) est **désactivé** (`WHATSAPP_ENABLED = false` dans `share-modal.tsx`) : le code est conservé, remettre `true` pour le réactiver.
 - **Historique des séances :** « Terminer & partager » fige le texte dans `session.summary` (via `finish` dans `use-workout.ts`). L'onglet Progression → *Historique des séances* (`session-history.tsx`) liste les séances ayant un `summary` (plus récentes d'abord) dans une liste déroulante et affiche le résumé dans un encadré, avec un bouton Copier. Rappuyer sur « Terminer, sauvegarder & partager » régénère le résumé.
 - **Écran toujours allumé :** `useWakeLock()` (hooks/use-wake-lock.ts), appelé dans `AppShell`, demande un verrou d'écran tant que l'app est visible et le redemande au retour sur l'app (le navigateur le libère quand l'onglet passe en arrière-plan). Si l'API n'existe pas, rien ne se passe (pas d'erreur).
-- **Records par exercice :** Progression → *Records par exercice* (`exercise-records.tsx`, calcul dans `lib/records.ts`). Liste déroulante des exercices de **musculation** ayant au moins une série validée avec poids > 0 et reps > 0. Affiche : record de charge (poids le plus lourd, à égalité le plus de reps, première date), **1RM estimé** (formule d'Epley : poids × (1 + reps/30), reps = 1 → poids), tableau **rep max** (meilleur poids pour chaque nombre de reps exact) et graphique de la meilleure charge par séance (8 dernières). Tout est recalculé depuis `state.sessions` : rien n'est stocké ni synchronisé en plus. Le graphique réutilise les classes `.chart` / `.bars` / `.bar`.
-- **Badge record (séance) :** `findRecordSetIndex()` (lib/records.ts) renvoie l'index de la série de la séance affichée qui bat le meilleur résultat des séances **antérieures** du même exercice (poids le plus lourd, à égalité le plus de reps). Une seule série par exercice (la meilleure de la séance) ; aucun badge tant qu'il n'y a pas d'historique. Affichage : trophée ambre à la place du numéro de série (`set-row.tsx`) + bandeau « Nouveau record » dans la carte (`exercise-card.tsx`). Calculé à la volée depuis `state.sessions` : rien n'est stocké ni synchronisé.
+- **Records par exercice :** Progression → *Records par exercice* (`exercise-records.tsx`, calcul dans `lib/records.ts`). Liste déroulante des exercices de **musculation** ayant au moins une série validée avec poids > 0 et reps > 0. Affiche : **record = meilleure série en charge × reps** (volume de la série ; à égalité la plus lourde, puis la première date), **1RM estimé** (formule d'Epley : poids × (1 + reps/30), reps = 1 → poids), tableau **rep max** (meilleur poids pour chaque nombre de reps exact) et graphique de la meilleure charge par séance (8 dernières). Tout est recalculé depuis `state.sessions` : rien n'est stocké ni synchronisé en plus. Le graphique réutilise les classes `.chart` / `.bars` / `.bar`.
+- **Badge record (séance) :** `findRecordSetIndex()` (lib/records.ts) renvoie l'index de la série de la séance affichée qui bat le meilleur résultat des séances **antérieures** du même exercice (charge × reps, strictement supérieur). Une seule série par exercice (la meilleure de la séance) ; aucun badge tant qu'il n'y a pas d'historique. Affichage : trophée ambre à la place du numéro de série (`set-row.tsx`) + bandeau « Nouveau record » dans la carte (`exercise-card.tsx`). Calculé à la volée depuis `state.sessions` : rien n'est stocké ni synchronisé.
 
 ## 📏 Conventions
 - Interface et textes **en français**. Sentence case.
@@ -198,7 +199,10 @@ Dans `lib/data.ts` : les **réglages machines**, les **conseils** (`coachTip`) d
 - [x] Badge « record » en séance (trophée sur la série qui bat le meilleur poids de l'exercice).
 - [x] Empêcher la mise en veille de l'écran pendant l'utilisation (Wake Lock API).
 - [x] PWA : manifest + icônes PNG + service worker versionné + aide d'installation dans Progression.
-- [ ] Tester la PWA sur iPhone : installation, ouverture en mode avion, mise à jour après un nouveau déploiement.
+- [x] Tester la PWA sur iPhone : installation, ouverture en mode avion, mise à jour après un nouveau déploiement.
+- [x] Programmes d'Olivier supprimables (pierre tombale de même id dans `customPrograms`).
+- [x] Préréglage de repos 30 s retiré (reste 1:00 / 1:30 / 2:00).
+- [x] Record d'un exercice = charge × reps (et non plus le poids seul).
 - [ ] Ajouter des tests automatisés (Vitest + Testing Library) ; le flux validation → chrono → sauvegarde → résumé a été vérifié ainsi en local mais les tests ne sont pas dans le dépôt.
 - [ ] **Application mobile (suite) :** *Capacitor* (si besoin du store ou de notifications) : garder l'app **exportable en statique** (`output: 'export'`), donc pas d'API routes ni de Server Actions côté Next ; notifications locales pour le chrono quand l'app est en arrière-plan (limite actuelle : écran verrouillé = pas de bip).
 
@@ -212,5 +216,5 @@ Dans `lib/data.ts` : les **réglages machines**, les **conseils** (`coachTip`) d
 - Historique des séances : seules les séances terminées après l'ajout de `summary` y apparaissent (les anciennes n'ont pas de résumé). Le résumé est figé : si tu modifies une série après avoir terminé, rappuie sur « Terminer, sauvegarder & partager » pour le mettre à jour.
 - Le son et la vibration du chrono ne fonctionnent que si l'app est au premier plan (la vibration n'existe pas sur iOS Safari).
 - Écran allumé : nécessite iOS 16.4+ dans Safari ; pour une app ajoutée à l'écran d'accueil, iOS 18.4+. Mode économie d'énergie = verrou refusé par iOS. Sinon, régler Réglages → Affichage et luminosité → Verrouillage auto sur « Jamais ».
-- Records : seules les séries validées avec un poids sont prises en compte (le cardio et les exercices au poids du corps sans charge n'y figurent pas). Le 1RM est une estimation, peu fiable au-delà de ~12 reps.
+- Records : seules les séries validées avec un poids sont prises en compte (le cardio et les exercices au poids du corps sans charge n'y figurent pas). Le 1RM est une estimation, peu fiable au-delà de ~12 reps. Le record d'un exercice = charge × reps de la meilleure série : une série légère à beaucoup de reps peut battre une série lourde à peu de reps.
 - La semaine affichée est calculée au chargement ; si l'app reste ouverte après minuit, recharger la page.
