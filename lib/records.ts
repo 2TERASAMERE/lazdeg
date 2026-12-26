@@ -14,14 +14,28 @@ export interface OneRepMaxRecord extends SetRecord {
   value: number
 }
 
+/** Résumé d'une séance pour un exercice : sert à tracer la courbe d'évolution. */
+export interface SessionPoint {
+  /** Date locale AAAA-MM-JJ. */
+  date: string
+  /** Série la plus lourde de la séance. */
+  heaviest: SetRecord
+  /** Série au plus grand « charge × reps » de la séance. */
+  best: SetRecord
+  /** Meilleur 1RM estimé de la séance. */
+  oneRepMax: OneRepMaxRecord
+  /** La séance bat le record des séances précédentes (charge × reps strictement supérieur). */
+  isRecord: boolean
+}
+
 export interface ExerciseStats {
   /** Record : série au plus grand « charge × reps » (à égalité : la plus lourde, puis la plus ancienne). */
   best: SetRecord
   oneRepMax: OneRepMaxRecord
   /** Meilleur poids pour chaque nombre de reps exact, du plus petit au plus grand nombre de reps. */
   repMax: SetRecord[]
-  /** Série la plus lourde de chaque séance, dans l'ordre chronologique. */
-  perSession: SetRecord[]
+  /** Un point par séance, dans l'ordre chronologique. */
+  perSession: SessionPoint[]
 }
 
 /** Formule d'Epley. Peu fiable au-delà de ~12 reps. */
@@ -81,18 +95,33 @@ export function buildExerciseStats(
   let best: SetRecord | undefined
   let oneRepMax: OneRepMaxRecord | undefined
   const repMax = new Map<number, SetRecord>()
-  const perSession: SetRecord[] = []
+  const perSession: SessionPoint[] = []
 
   for (const session of ordered) {
-    let top: SetRecord | undefined
+    const recordBefore = best
+    let heaviest: SetRecord | undefined
+    let sessionBest: SetRecord | undefined
+    let sessionRm: OneRepMaxRecord | undefined
+
     for (const set of validSets(session, exerciseId)) {
       if (isBetterSet(set, best)) best = set
       if (isHeavier(set, repMax.get(set.reps))) repMax.set(set.reps, set)
-      if (isHeavier(set, top)) top = set
+      if (isHeavier(set, heaviest)) heaviest = set
+      if (isBetterSet(set, sessionBest)) sessionBest = set
       const value = estimateOneRepMax(set.weight, set.reps)
+      if (!sessionRm || value > sessionRm.value) sessionRm = { ...set, value }
       if (!oneRepMax || value > oneRepMax.value) oneRepMax = { ...set, value }
     }
-    if (top) perSession.push(top)
+
+    if (heaviest && sessionBest && sessionRm) {
+      perSession.push({
+        date: session.date,
+        heaviest,
+        best: sessionBest,
+        oneRepMax: sessionRm,
+        isRecord: !!recordBefore && setVolume(sessionBest) > setVolume(recordBefore),
+      })
+    }
   }
 
   if (!best || !oneRepMax) return null
