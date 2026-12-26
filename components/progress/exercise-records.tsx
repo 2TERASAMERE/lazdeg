@@ -4,14 +4,14 @@ import { useMemo, useState } from 'react'
 import { Trophy } from 'lucide-react'
 import { formatDayMonth, formatShortDate } from '@/lib/dates'
 import { formatCompact, formatNumber, pluralize } from '@/lib/format'
-import { buildExerciseStats, exercisesWithRecords } from '@/lib/records'
+import { buildExerciseStats, exercisesWithRecords, setVolume } from '@/lib/records'
 import type { SessionLog } from '@/lib/types'
 
 interface Props {
   sessions: Record<string, SessionLog>
 }
 
-/** Records par exercice : charge max, 1RM estimé, rep max et évolution de la meilleure charge. */
+/** Records par exercice : record (charge × reps), 1RM estimé, rep max et évolution de la meilleure charge. */
 export function ExerciseRecords({ sessions }: Props) {
   const [pickedId, setPickedId] = useState('')
 
@@ -30,7 +30,7 @@ export function ExerciseRecords({ sessions }: Props) {
       <div className="panel-heading">
         <div>
           <h2>Records par exercice</h2>
-          <p>Charge max, rep max et évolution.</p>
+          <p>Record, rep max et évolution.</p>
         </div>
         <Trophy size={20} />
       </div>
@@ -58,12 +58,12 @@ export function ExerciseRecords({ sessions }: Props) {
 
           <div className="metric-grid">
             <div className="metric-card">
-              <span>Record de charge</span>
+              <span>Record (charge × reps)</span>
               <strong>
-                {formatNumber(stats.heaviest.weight)} <small>kg × {stats.heaviest.reps}</small>
+                {formatNumber(stats.best.weight)} <small>kg × {stats.best.reps}</small>
               </strong>
               <em>
-                <Trophy size={13} /> {formatShortDate(stats.heaviest.date)}
+                <Trophy size={13} /> {formatNumber(setVolume(stats.best))} kg · {formatShortDate(stats.best.date)}
               </em>
             </div>
             <div className="metric-card">
@@ -80,8 +80,7 @@ export function ExerciseRecords({ sessions }: Props) {
           <p className="picker-title rm-title">REP MAX</p>
           <div className="rm-list">
             {stats.repMax.map((r) => {
-              const isRecord =
-                r.weight === stats.heaviest.weight && r.reps === stats.heaviest.reps
+              const isRecord = r.weight === stats.best.weight && r.reps === stats.best.reps
               return (
                 <div className={isRecord ? 'rm-row is-best' : 'rm-row'} key={r.reps}>
                   <span className="rm-reps">
