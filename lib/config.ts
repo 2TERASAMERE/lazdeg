@@ -2,8 +2,8 @@
 export const USER_NAME = 'Akli'
 export const COACH_NAME = 'Olivier'
 
-/** Durées de repos proposées (en secondes) : 30 s, 1 min, 1 min 30, 2 min. */
-export const REST_PRESETS = [30, 60, 90, 120] as const
+/** Durées de repos proposées (en secondes) : 1 min, 1 min 30, 2 min. */
+export const REST_PRESETS = [60, 90, 120] as const
 
 /** Clé unique de sauvegarde locale (voir lib/storage.ts). */
 export const STORAGE_KEY = 'fittracker:v1'
