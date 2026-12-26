@@ -165,7 +165,7 @@ export function ProgressView({ children, state, todayIso, onImport, onSaveProfil
           </div>
 
           <SessionHistory sessions={state.sessions} onDelete={onDeleteSession} />
-          <ExerciseRecords sessions={state.sessions} />
+          <ExerciseRecords sessions={state.sessions} todayIso={todayIso} />
         </>
       )}
 
