@@ -54,9 +54,14 @@ export function ProgramView({
     setEditor({ mode: 'edit', id })
   }
 
-  const remove = (program: Program) => {
+    const remove = (program: Program) => {
+    const note = isCustomProgram(program)
+      ? ''
+      : '\n\nC’est un programme d’Olivier : il ne pourra pas être restauré (tu peux en recréer un avec +).'
     if (
-      window.confirm(`Supprimer « ${program.name} » ? Les séances déjà faites restent dans ton historique.`)
+      window.confirm(
+        `Supprimer « ${program.name} » ? Les séances déjà faites restent dans ton historique.${note}`,
+      )
     ) {
       onDelete(program.id)
       setOpenId(null)
@@ -179,25 +184,23 @@ export function ProgramView({
                       )
                     })}
                   </ul>
-                  <div className="glossary-actions">
+                                    <div className="glossary-actions">
                     {isCustomProgram(program) ? (
-                      <>
-                        <button
-                          type="button"
-                          className="secondary-button"
-                          onClick={() => setEditor({ mode: 'edit', id: program.id })}
-                        >
-                          <Pencil size={14} /> Modifier
-                        </button>
-                        <button type="button" className="danger-button" onClick={() => remove(program)}>
-                          <Trash2 size={14} /> Supprimer
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={() => setEditor({ mode: 'edit', id: program.id })}
+                      >
+                        <Pencil size={14} /> Modifier
+                      </button>
                     ) : (
                       <button type="button" className="secondary-button" onClick={() => duplicate(program)}>
                         <Copy size={14} /> Dupliquer pour modifier
                       </button>
                     )}
+                    <button type="button" className="danger-button" onClick={() => remove(program)}>
+                      <Trash2 size={14} /> Supprimer
+                    </button>
                   </div>
                 </div>
               )}
