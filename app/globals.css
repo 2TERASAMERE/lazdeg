@@ -1781,3 +1781,93 @@ button.glossary-card {
 .record-banner strong {
   color: #f0d9a4;
 }
+/* ───────── Progression : courbe d'évolution d'un exercice ───────── */
+.line-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 14px;
+}
+.line-controls .filter {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+}
+.line-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+}
+.line-readout strong {
+  display: block;
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+.line-readout span {
+  display: block;
+  margin-top: 3px;
+  color: #8d978e;
+  font-size: 11px;
+}
+.line-readout em {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--amber);
+  font-size: 11px;
+  font-style: normal;
+}
+.line-chart {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  margin: 8px auto 0;
+  overflow: visible;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.line-chart:focus-visible {
+  border-radius: 6px;
+}
+.line-grid {
+  stroke: #252b26;
+  stroke-width: 1;
+}
+.line-axis {
+  fill: #657067;
+  font-size: 9px;
+}
+.line-guide {
+  stroke: #46503f;
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.line-path {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.line-dot {
+  fill: #151a16;
+  stroke: var(--primary);
+  stroke-width: 2;
+}
+.line-dot.is-record {
+  stroke: var(--amber);
+}
+.line-dot.is-selected {
+  fill: var(--primary);
+}
+.line-dot.is-record.is-selected {
+  fill: var(--amber);
+}
+.line-trophy {
+  color: var(--amber);
+}
