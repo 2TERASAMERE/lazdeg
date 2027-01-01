@@ -8,12 +8,13 @@ import { formatCompact, formatNumber } from '@/lib/format'
 import { setVolume } from '@/lib/records'
 import type { SessionPoint, SetRecord } from '@/lib/records'
 
-type Metric = 'weight' | 'record' | 'oneRepMax'
+/** Valeur tracée. Les mêmes clés servent aux trophées (SessionPoint.records). */
+type Metric = keyof SessionPoint['records']
 type Period = '8' | '90' | 'all'
 
 const METRICS: { id: Metric; label: string }[] = [
   { id: 'weight', label: 'Charge' },
-  { id: 'record', label: 'Record' },
+  { id: 'volume', label: 'Volume' },
   { id: 'oneRepMax', label: '1RM' },
 ]
 
@@ -36,14 +37,14 @@ const INNER_H = H - PAD.top - PAD.bottom
 /** Valeur tracée pour une séance. */
 function valueOf(point: SessionPoint, metric: Metric): number {
   if (metric === 'weight') return point.heaviest.weight
-  if (metric === 'record') return setVolume(point.best)
+  if (metric === 'volume') return setVolume(point.best)
   return point.oneRepMax.value
 }
 
 /** Série à l'origine de la valeur tracée. */
 function setOf(point: SessionPoint, metric: Metric): SetRecord {
   if (metric === 'weight') return point.heaviest
-  if (metric === 'record') return point.best
+  if (metric === 'volume') return point.best
   return point.oneRepMax
 }
 
@@ -55,9 +56,9 @@ interface Props {
   todayIso: string
 }
 
-/** Courbe d'évolution d'un exercice : valeur (charge / record / 1RM), période, trophée sur les records. */
+/** Courbe d'évolution d'un exercice : valeur (charge / volume / 1RM), période, trophée sur les records. */
 export function ExerciseChart({ points, todayIso }: Props) {
-  const [metric, setMetric] = useState<Metric>('record')
+  const [metric, setMetric] = useState<Metric>('volume')
   const [period, setPeriod] = useState<Period>('8')
   const [picked, setPicked] = useState<number | null>(null)
 
@@ -176,7 +177,7 @@ function Curve({ points, metric, selected, onSelect }: CurveProps) {
             {detail} · {formatShortDate(point.date)}
           </span>
         </div>
-        {point.isRecord && (
+        {point.records[metric] && (
           <em>
             <Trophy size={13} /> Record battu
           </em>
@@ -206,13 +207,14 @@ function Curve({ points, metric, selected, onSelect }: CurveProps) {
         <path className="line-path" d={path} />
 
         {points.map((p, i) => {
-          const classes = ['line-dot', p.isRecord ? 'is-record' : '', i === current ? 'is-selected' : '']
+          const isRecord = p.records[metric]
+          const classes = ['line-dot', isRecord ? 'is-record' : '', i === current ? 'is-selected' : '']
             .filter(Boolean)
             .join(' ')
           return (
             <g key={`${p.date}-${i}`}>
               <circle className={classes} cx={px(i)} cy={py(values[i])} r={i === current ? 5.5 : 4} />
-              {p.isRecord && (
+              {isRecord && (
                 <Trophy className="line-trophy" size={13} x={px(i) - 6.5} y={py(values[i]) - 24} />
               )}
             </g>
