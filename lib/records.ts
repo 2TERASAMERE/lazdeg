@@ -24,12 +24,12 @@ export interface SessionPoint {
   best: SetRecord
   /** Meilleur 1RM estimé de la séance. */
   oneRepMax: OneRepMaxRecord
-  /** La séance bat le record des séances précédentes (charge × reps strictement supérieur). */
-  isRecord: boolean
+  /** Pour chaque critère : la séance bat le meilleur des séances précédentes (strictement supérieur). */
+  records: { weight: boolean; volume: boolean; oneRepMax: boolean }
 }
 
 export interface ExerciseStats {
-  /** Record : série au plus grand « charge × reps » (à égalité : la plus lourde, puis la plus ancienne). */
+  /** Record de volume : série au plus grand « charge × reps » (à égalité : la plus lourde, puis la plus ancienne). */
   best: SetRecord
   oneRepMax: OneRepMaxRecord
   /** Meilleur poids pour chaque nombre de reps exact, du plus petit au plus grand nombre de reps. */
@@ -96,9 +96,10 @@ export function buildExerciseStats(
   let oneRepMax: OneRepMaxRecord | undefined
   const repMax = new Map<number, SetRecord>()
   const perSession: SessionPoint[] = []
+  // Meilleurs résultats des séances déjà traitées, pour chaque critère.
+  let prior = { weight: 0, volume: 0, oneRepMax: 0 }
 
   for (const session of ordered) {
-    const recordBefore = best
     let heaviest: SetRecord | undefined
     let sessionBest: SetRecord | undefined
     let sessionRm: OneRepMaxRecord | undefined
@@ -114,13 +115,23 @@ export function buildExerciseStats(
     }
 
     if (heaviest && sessionBest && sessionRm) {
+      const hasHistory = perSession.length > 0
       perSession.push({
         date: session.date,
         heaviest,
         best: sessionBest,
         oneRepMax: sessionRm,
-        isRecord: !!recordBefore && setVolume(sessionBest) > setVolume(recordBefore),
+        records: {
+          weight: hasHistory && heaviest.weight > prior.weight,
+          volume: hasHistory && setVolume(sessionBest) > prior.volume,
+          oneRepMax: hasHistory && sessionRm.value > prior.oneRepMax,
+        },
       })
+      prior = {
+        weight: Math.max(prior.weight, heaviest.weight),
+        volume: Math.max(prior.volume, setVolume(sessionBest)),
+        oneRepMax: Math.max(prior.oneRepMax, sessionRm.value),
+      }
     }
   }
 
@@ -139,8 +150,10 @@ const isEarlier = (other: SessionLog, session: SessionLog) =>
   (other.date < session.date || (other.date === session.date && other.startedAt < session.startedAt))
 
 /**
- * Index de la série de `session` qui bat le meilleur « charge × reps » des séances antérieures (même exercice), ou -1.
- * Une seule série par exercice : la meilleure de la séance. Pas de record tant qu'il n'y a pas d'historique.
+ * Index de la série de `session` qui bat les séances antérieures (même exercice) sur au moins un critère :
+ * charge max, « charge × reps » ou 1RM estimé. Renvoie -1 s'il n'y en a pas.
+ * Une seule série par exercice : la meilleure en « charge × reps » parmi celles qui battent un record.
+ * Pas de record tant qu'il n'y a pas d'historique.
  */
 export function findRecordSetIndex(
   sessions: Record<string, SessionLog>,
@@ -150,14 +163,20 @@ export function findRecordSetIndex(
   const log = session.exercises[exerciseId]
   if (!log) return -1
 
-  let previous: SetRecord | undefined
+  let hasHistory = false
+  let maxWeight = 0
+  let maxVolume = 0
+  let maxRm = 0
   for (const other of Object.values(sessions)) {
     if (!isEarlier(other, session)) continue
     for (const set of validSets(other, exerciseId)) {
-      if (isBetterSet(set, previous)) previous = set
+      hasHistory = true
+      maxWeight = Math.max(maxWeight, set.weight)
+      maxVolume = Math.max(maxVolume, setVolume(set))
+      maxRm = Math.max(maxRm, estimateOneRepMax(set.weight, set.reps))
     }
   }
-  if (!previous) return -1
+  if (!hasHistory) return -1
 
   let best: SetRecord | undefined
   let bestIndex = -1
@@ -170,10 +189,14 @@ export function findRecordSetIndex(
       date: session.date,
     }
     if (candidate.weight <= 0 || candidate.reps <= 0) continue
-    if (isBetterSet(candidate, best)) {
+    const beatsRecord =
+      candidate.weight > maxWeight ||
+      setVolume(candidate) > maxVolume ||
+      estimateOneRepMax(candidate.weight, candidate.reps) > maxRm
+    if (beatsRecord && isBetterSet(candidate, best)) {
       best = candidate
       bestIndex = i
     }
   }
-  return best && setVolume(best) > setVolume(previous) ? bestIndex : -1
+  return bestIndex
 }
