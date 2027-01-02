@@ -149,37 +149,42 @@ const isEarlier = (other: SessionLog, session: SessionLog) =>
   other.id !== session.id &&
   (other.date < session.date || (other.date === session.date && other.startedAt < session.startedAt))
 
+/** Série mise en avant en séance et critères qu'elle bat. */
+export interface SessionRecord {
+  index: number
+  weight: boolean
+  volume: boolean
+}
+
 /**
- * Index de la série de `session` qui bat les séances antérieures (même exercice) sur au moins un critère :
- * charge max, « charge × reps » ou 1RM estimé. Renvoie -1 s'il n'y en a pas.
+ * Série de `session` qui bat les séances antérieures (même exercice) en charge max ou en « charge × reps ».
  * Une seule série par exercice : la meilleure en « charge × reps » parmi celles qui battent un record.
- * Pas de record tant qu'il n'y a pas d'historique.
+ * Renvoie null s'il n'y en a pas, ou tant qu'il n'y a pas d'historique.
+ * Le 1RM estimé n'est suivi que dans la courbe de progression.
  */
-export function findRecordSetIndex(
+export function findSessionRecord(
   sessions: Record<string, SessionLog>,
   session: SessionLog,
   exerciseId: string,
-): number {
+): SessionRecord | null {
   const log = session.exercises[exerciseId]
-  if (!log) return -1
+  if (!log) return null
 
   let hasHistory = false
   let maxWeight = 0
   let maxVolume = 0
-  let maxRm = 0
   for (const other of Object.values(sessions)) {
     if (!isEarlier(other, session)) continue
     for (const set of validSets(other, exerciseId)) {
       hasHistory = true
       maxWeight = Math.max(maxWeight, set.weight)
       maxVolume = Math.max(maxVolume, setVolume(set))
-      maxRm = Math.max(maxRm, estimateOneRepMax(set.weight, set.reps))
     }
   }
-  if (!hasHistory) return -1
+  if (!hasHistory) return null
 
   let best: SetRecord | undefined
-  let bestIndex = -1
+  let record: SessionRecord | null = null
   for (let i = 0; i < log.sets.length; i++) {
     const s = log.sets[i]
     if (!s.done) continue
@@ -189,14 +194,12 @@ export function findRecordSetIndex(
       date: session.date,
     }
     if (candidate.weight <= 0 || candidate.reps <= 0) continue
-    const beatsRecord =
-      candidate.weight > maxWeight ||
-      setVolume(candidate) > maxVolume ||
-      estimateOneRepMax(candidate.weight, candidate.reps) > maxRm
-    if (beatsRecord && isBetterSet(candidate, best)) {
+    const weight = candidate.weight > maxWeight
+    const volume = setVolume(candidate) > maxVolume
+    if ((weight || volume) && isBetterSet(candidate, best)) {
       best = candidate
-      bestIndex = i
+      record = { index: i, weight, volume }
     }
   }
-  return bestIndex
+  return record
 }
