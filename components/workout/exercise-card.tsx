@@ -1,10 +1,14 @@
-import { ChevronRight, History, Sparkles, TimerReset, Trophy } from 'lucide-react'
+import { BicepsFlexed, ChevronRight, History, Layers, Sparkles, TimerReset, Trophy } from 'lucide-react'
 import { ExerciseIcon } from '@/components/exercise-icon'
 import { useProfile } from '@/hooks/use-profile'
 import { REST_PRESETS } from '@/lib/config'
 import { coachLabel, formatClock, formatRestLabel, formatWeight } from '@/lib/format'
+import type { SessionRecord } from '@/lib/records'
 import type { Exercise, ExerciseLog } from '@/lib/types'
 import { SetRow } from './set-row'
+
+const BADGE_CLASS =
+  'inline-flex items-center gap-1.5 rounded-full border border-[#8a6a36] px-2.5 py-1 text-[#f0d9a4]'
 
 interface Props {
   index: number
@@ -12,8 +16,8 @@ interface Props {
   log: ExerciseLog
   /** Texte de rappel de la séance précédente (« 80 kg × 10 ») ou null. */
   previous: string | null
-  /** Index de la série qui bat le record de l'exercice, ou -1. */
-  recordIndex: number
+  /** Série qui bat un record et critères battus, ou null. */
+  record: SessionRecord | null
   expanded: boolean
   onToggleExpanded: () => void
   onField: (setIndex: number, field: 'weight' | 'reps', value: string) => void
@@ -27,7 +31,7 @@ export function ExerciseCard({
   exercise,
   log,
   previous,
-  recordIndex,
+  record,
   expanded,
   onToggleExpanded,
   onField,
@@ -39,7 +43,7 @@ export function ExerciseCard({
   const cardio = exercise.kind === 'cardio'
   const doneCount = log.sets.filter((s) => s.done).length
   const complete = doneCount === log.sets.length
-  const recordSet = recordIndex >= 0 ? log.sets[recordIndex] : undefined
+  const recordSet = record ? log.sets[record.index] : undefined
 
   return (
     <article className={expanded ? 'exercise-card is-expanded' : 'exercise-card'}>
@@ -76,8 +80,8 @@ export function ExerciseCard({
             <History size={14} /> Dernière séance <strong>{previous ?? '—'}</strong>
           </div>
 
-          {recordSet && (
-            <div className="record-banner" role="status">
+          {record && recordSet && (
+            <div className="record-banner flex-wrap" role="status">
               <Trophy size={14} />
               <span>
                 Nouveau record :{' '}
@@ -85,6 +89,18 @@ export function ExerciseCard({
                   {formatWeight(recordSet.weight)} kg × {recordSet.reps}
                 </strong>
               </span>
+              <div className="flex w-full flex-wrap gap-1.5 pt-0.5">
+                {record.weight && (
+                  <span className={BADGE_CLASS}>
+                    <BicepsFlexed size={14} aria-hidden="true" /> Charge max
+                  </span>
+                )}
+                {record.volume && (
+                  <span className={BADGE_CLASS}>
+                    <Layers size={14} aria-hidden="true" /> Volume
+                  </span>
+                )}
+              </div>
             </div>
           )}
 
@@ -120,7 +136,7 @@ export function ExerciseCard({
                 number={i + 1}
                 set={set}
                 kind={exercise.kind}
-                record={i === recordIndex}
+                record={i === record?.index}
                 onChange={(field, value) => onField(i, field, value)}
                 onToggle={() => onToggleSet(i)}
               />
